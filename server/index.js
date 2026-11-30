@@ -19,7 +19,14 @@ app.disable('x-powered-by');
 app.use(express.json({ limit: '32kb' }));
 app.use('/vendor/three', express.static(path.join(ROOT, 'node_modules/three'), { maxAge: '7d' }));
 app.use('/vendor/cannon-es', express.static(path.join(ROOT, 'node_modules/cannon-es/dist'), { maxAge: '7d' }));
-app.use(express.static(path.join(ROOT, 'public'), { extensions: ['html'], maxAge: '1h' }));
+// Code and pages are always revalidated so players get updates immediately; media can be cached.
+app.use(express.static(path.join(ROOT, 'public'), {
+  extensions: ['html'],
+  setHeaders(res, file) {
+    if (/\.(html|js|css|json)$/.test(file)) res.setHeader('Cache-Control', 'no-cache');
+    else res.setHeader('Cache-Control', 'public, max-age=86400');
+  },
+}));
 
 /** @type {Map<string, any>} */
 const rooms = new Map();
