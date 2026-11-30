@@ -1,0 +1,23 @@
+{
+  "name": "parlor",
+  "version": "1.0.0",
+  "description": "Parlor — multiplayer party games with shareable links",
+  "main": "server/index.js",
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "node --watch server/index.js"
+  },
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "cannon-es": "^0.20.0",
+    "express": "^4.22.3",
+    "qrcode": "^1.5.4",
+    "socket.io": "^4.8.4",
+    "three": "^0.160.0"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=18"
+  }
+}

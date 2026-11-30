@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Parlor — Games with Friends</title>
+  <meta name="description" content="Play 8 Ball, Basketball, Bowling, Imposter, Escape Rooms and more with friends — just share a link.">
+  <meta name="theme-color" content="#07080f">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23111'/%3E%3Ccircle cx='32' cy='32' r='13' fill='%23fff'/%3E%3Ctext x='32' y='38' font-size='16' font-family='Arial' font-weight='bold' text-anchor='middle'%3E8%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <main class="home">
+    <div class="topbar">
+      <div class="brand"><div class="brand-mark"></div>Parlor</div>
+      <label class="namebox">You are <input id="name" maxlength="18" placeholder="Your name" autocomplete="nickname"></label>
+    </div>
+    <section class="hero">
+      <h1>Game night,<br><span>one link away.</span></h1>
+      <p>Pick a game, send the link, and everyone's in — no downloads, no accounts, no passing your phone around.</p>
+    </section>
+
+    <div class="section-title">Games</div>
+    <div class="grid" id="grid"></div>
+
+    <div class="section-title">Got a code?</div>
+    <form class="join-row" id="join">
+      <input id="code" maxlength="6" placeholder="ABC123" autocomplete="off">
+      <button class="btn ghost" type="submit">Join game</button>
+    </form>
+  </main>
+  <script type="module" src="/js/home.js"></script>
+</body>
+</html>
