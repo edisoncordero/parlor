@@ -246,3 +246,31 @@ export function stopAmbience() {
   a.out.gain.setTargetAtTime(0, ctx.currentTime, 0.3);
   setTimeout(() => { a.nodes.forEach((n) => { try { n.stop(); } catch { /* ignore */ } }); a.out.disconnect(); }, 1500);
 }
+
+// ---------- streamed music (e.g. "The Milk Man Is Coming") with a muffle filter ----------
+export function musicTrack(url) {
+  const el = new Audio(url);
+  el.loop = true; el.preload = 'auto'; el.crossOrigin = 'anonymous';
+  let src, lp, gain, started = false;
+  const wire = () => {
+    const c = ac(); if (!c || src) return;
+    src = c.createMediaElementSource(el);
+    lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 900; lp.Q.value = 0.7;
+    gain = c.createGain(); gain.gain.value = 0;
+    src.connect(lp).connect(gain).connect(master);
+  };
+  return {
+    play() { wire(); if (!started) { started = true; el.currentTime = 0; } el.play().catch(() => {}); },
+    pause() { el.pause(); },
+    stop() { el.pause(); started = false; if (gain) gain.gain.setTargetAtTime(0, ctx.currentTime, 0.05); },
+    /** muffle 0 = clear, 1 = through-the-walls */
+    set(volume, muffle = 0.5, ramp = 0.6) {
+      wire(); if (!gain) return;
+      const t = ctx.currentTime;
+      gain.gain.setTargetAtTime(volume, t, ramp / 3);
+      lp.frequency.setTargetAtTime(400 + Math.pow(1 - muffle, 2) * 17000, t, ramp / 3);
+    },
+    el,
+  };
+}
+export const audioNow = () => (ctx ? ctx.currentTime : 0);

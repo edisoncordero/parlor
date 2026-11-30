@@ -1,7 +1,7 @@
 import { THEMES, CHARACTERS } from '../escape-content.js';
 import { pick } from '../util.js';
 
-const CHAR_IDS = Object.keys(CHARACTERS).map(Number);
+const CHAR_IDS = Object.keys(CHARACTERS).filter((k) => k !== 'milk');
 
 function scare(s, charId, reason, now) {
   s.scare = { n: (s.scare?.n || 0) + 1, char: charId || pick(CHAR_IDS), reason, at: now };
@@ -82,6 +82,18 @@ export default {
         }
         return wrong(s, T, null, `${who} tried ${r.puzzle.kind === 'accuse' ? 'the wrong suspect' : '“' + ans + '”'}`, 'lock', now, log);
       }
+      case 'caught': {
+        // a creature reached a player inside the 3D house (stared at, chased down, crept up on)
+        if (s.phase !== 'play' || s.theme !== 'horror') return;
+        const r = T.rooms[s.room];
+        if (a.room !== r.id || !CHARACTERS[a.char]) return 'Stale';
+        if (s.scare && now - s.scare.at < 6000) return;
+        log(`${who} was caught by ${CHARACTERS[a.char].name}`);
+        s.lives--;
+        scare(s, a.char, 'caught', now);
+        if (s.lives <= 0) { s.phase = 'dead'; s.deadReason = 'caught'; } else s.endsAt -= 20000;
+        return;
+      }
       case 'timeout': {
         if (s.phase === 'play' && now >= s.endsAt) die(s, now, 'time');
         return;
@@ -119,5 +131,5 @@ function wrong(s, T, charId, text, exitId, now, log) {
 function die(s, now, why) {
   s.phase = 'dead';
   s.deadReason = why;
-  if (s.theme === 'horror') scare(s, null, 'time', now);
+  if (s.theme === 'horror') scare(s, 'milk', 'time', now);
 }

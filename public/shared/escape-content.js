@@ -18,6 +18,7 @@ export const CHARACTERS = {
   63: { name: 'The Smiling Son', line: 'He just wanted a hug. A long, long hug.' },
   64: { name: 'The Visitor', line: 'He let himself in. He always does.' },
   97: { name: 'The Elf', line: 'He moved again. This time, onto you.' },
+  milk: { name: 'The Milk Man', line: 'The Milk Man is coming. He always delivers.' },
 };
 
 export const HORROR = {
@@ -96,14 +97,14 @@ export const HORROR = {
     {
       id: 'guest', title: "Grandma's Room", img: 'scene_99', type: 'choice',
       blood: [
-        { text: 'HE MOVES WHEN YOU BLINK', x: 50, y: 12, rot: -4, size: 1.0 },
+        { text: 'HE MOVES WHEN YOU LOOK AWAY', x: 50, y: 12, rot: -4, size: 1.0 },
         { text: 'NEVER TURN YOUR BACK ON HIM', x: 44, y: 86, rot: 2, size: 0.9 },
-        { text: 'BACK DOOR → FACE HIM. WALK BACKWARDS.', x: 54, y: 30, rot: 3, size: 0.75 },
+        { text: 'THE BACK HALL. WALK BACKWARDS.', x: 54, y: 30, rot: 3, size: 0.75 },
       ],
       exits: [
         { id: 'bed', label: 'Hide under the bed', ok: false, scare: 15, peek: 'scene_23' },
-        { id: 'run', label: 'Turn and run for the back door', ok: false, scare: 97, peek: 'scene_105' },
-        { id: 'backwards', label: 'Walk backwards to the back door, eyes on him', ok: true },
+        { id: 'wardrobe', label: 'Hide in the wardrobe', ok: false, scare: 19, peek: 'scene_38' },
+        { id: 'backwards', label: 'The back hall door', ok: true },
       ],
     },
     {

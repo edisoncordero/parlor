@@ -2,6 +2,7 @@ import { css } from './common.js';
 import { esc, avatar, avatarColor, h } from '/js/ui.js';
 import { THEMES, CHARACTERS } from '/shared/escape-content.js';
 import { startAmbience, stopAmbience, setIntensity } from '/js/sfx.js';
+import { createHorror3D } from './horror3d.js';
 
 const IMG = (name) => `/assets/horror/${name}.webp`;
 const ASPECT = 752 / 1344;
@@ -9,6 +10,8 @@ const ASPECT = 752 / 1344;
 css('esc', `
 .esc { position:absolute; inset:0; background:#000; overflow:hidden; user-select:none; -webkit-user-select:none; touch-action:none; cursor:none; }
 .esc.crime { cursor:default; }
+.esc.h3on { cursor:default; } .esc.h3on .esc-bg, .esc.h3on .esc-view, .esc.h3on .esc-exits { display:none; }
+.esc.h3on .esc-hud, .esc.h3on .esc-log { pointer-events:none; }
 .esc-bg { position:absolute; inset:-40px; background-size:cover; background-position:center; filter:blur(28px) brightness(.25) saturate(.6); transform:scale(1.1); transition:background-image .6s; }
 .esc-view { position:absolute; overflow:hidden; box-shadow:0 0 120px rgba(0,0,0,.9); }
 .esc-photo { position:absolute; inset:0; background-size:cover; background-position:center; animation:breathe 9s ease-in-out infinite; }
@@ -64,6 +67,8 @@ css('esc', `
 .beam-tag { position:absolute; transform:translate(-50%, 30px); font:800 11px Inter; padding:2px 7px; border-radius:99px; color:#fff; pointer-events:none; opacity:.8; white-space:nowrap; }
 /* overlays */
 .esc-ov { position:absolute; inset:0; z-index:20; display:grid; place-items:center; padding:16px; cursor:default; }
+.esc-ov { overflow:auto; }
+@media (max-height:520px) { .intro h1 { font-size:32px !important; margin-bottom:6px; } .intro p { font-size:13px !important; margin-bottom:12px; } }
 .esc-ov.dim { background:rgba(0,0,0,.78); backdrop-filter:blur(3px); }
 .paper { width:min(440px, 100%); max-height:80vh; overflow:auto; padding:26px 26px 22px; color:#222; font:400 17px/1.5 'Special Elite', monospace; white-space:pre-wrap; position:relative; box-shadow:0 30px 60px rgba(0,0,0,.7); transform:rotate(-1.2deg); }
 .paper.note { background:repeating-linear-gradient(180deg, #f8f4e6 0 27px, #c9d6e8 27px 28px); border-left:3px solid #e8a0a0; }
@@ -146,6 +151,8 @@ const MARKER = (n) => `<svg viewBox="0 0 60 62"><path d="M6 58 L30 4 L54 58 Z" f
 
 let root, ctx, S = null, T = null, els = {}, light = { x: 0.5, y: 0.45 }, others = {}, lastMove = 0;
 let viewRect = { x: 0, y: 0, w: 1, h: 1 }, lastScareN = 0, curRoom = -1, introShown = -1, grainCv, darkCv, darkG;
+let h3 = null;
+const use3D = () => S && S.theme === 'horror' && S.phase !== 'lobby';
 let alarmSeen = 0, glimpseT = 0, ambKind = null, endShown = null, answer = [], lastRelay = 0;
 
 function seeded(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
@@ -220,7 +227,7 @@ function overlay(html, dim = true) {
   o.addEventListener('click', (e) => { if (e.target === o) closeOverlay(); });
   root.append(o); els.ov = o; return o;
 }
-function closeOverlay() { els.ov?.remove(); els.ov = null; }
+function closeOverlay() { const had = !!els.ov; els.ov?.remove(); els.ov = null; if (had && h3 && S?.phase === 'play') h3.resumeLock(); }
 function openEvidence(ev) {
   ctx.sfx.click();
   if (!S.found[ev.id]) ctx.send({ type: 'inspect', id: ev.id });
@@ -348,7 +355,7 @@ function frame() {
     light.x += (0.5 + Math.sin(t * 0.7) * 0.28 - light.x) * 0.02;
     light.y += (0.45 + Math.sin(t * 0.43) * 0.25 - light.y) * 0.02;
   }
-  drawDark(); updateMask();
+  if (!root.classList.contains('h3on')) { drawDark(); updateMask(); }
   if (els.beam) els.beam.style.background = `radial-gradient(circle at ${light.x * 100}% ${light.y * 100}%, rgba(255,240,210,.32) 0, rgba(255,235,200,.16) ${viewRect.w * 0.14}px, transparent ${viewRect.w * 0.3}px)`;
   for (const [id, o] of Object.entries(others)) {
     let tag = els.view.querySelector(`[data-beam="${id}"]`);
@@ -367,7 +374,7 @@ function frame() {
     }
     const total = T.minutes[S.diff] * 60000;
     setIntensity(1 - Math.max(0, left) / total + (left < 60000 ? 0.25 : 0));
-    if (S.theme === 'horror' && performance.now() > glimpseT) { glimpseT = performance.now() + 22000 + Math.random() * 25000; glimpse(); }
+    if (S.theme === 'horror' && !h3 && performance.now() > glimpseT) { glimpseT = performance.now() + 22000 + Math.random() * 25000; glimpse(); }
     if (left <= 0 && frameN % 60 === 0) ctx.send({ type: 'timeout' });
   }
   requestAnimationFrame(frame);
@@ -398,7 +405,7 @@ function onPointer(e) {
 
 function showIntro() {
   const o = overlay(`<div class="intro"><h1>${esc(T.title)}</h1><p>${esc(T.intro)}</p><button class="btn ${S.theme === 'horror' ? 'red' : ''}" data-go>${S.theme === 'horror' ? 'I\'m ready' : 'Start the investigation'}</button>
-    ${S.theme === 'horror' ? '<p style="font-size:13px;opacity:.6;margin-top:16px">🎧 Headphones recommended · move your mouse or finger to aim the flashlight</p>' : '<p style="font-size:13px;opacity:.6;margin-top:16px">Tap the yellow evidence markers · open the 📁 case file anytime</p>'}</div>`);
+    ${S.theme === 'horror' ? `<p style="font-size:13px;opacity:.7;margin-top:16px">🎧 Headphones on.<br>${matchMedia('(pointer: coarse)').matches ? 'Left thumb: walk · Right thumb: look · OPEN: doors' : 'WASD: walk · Mouse: look · Shift: run · E or click: open doors'}<br>Read the writing in your flashlight. Remember the numbers.</p>` : '<p style="font-size:13px;opacity:.6;margin-top:16px">Tap the yellow evidence markers · open the 📁 case file anytime</p>'}</div>`);
   o.querySelector('[data-go]').onclick = closeOverlay;
 }
 function showEnding(kind) {
@@ -439,7 +446,7 @@ export default {
     ctx.onRelay(({ from, ev, data }) => { if (ev === 'light') others[from] = { ...data, t: performance.now() }; });
     // preload all room images so transitions are instant
     for (const th of Object.values(THEMES)) for (const r of th.rooms) { const i = new Image(); i.src = IMG(r.img); }
-    for (const id of Object.keys(CHARACTERS)) { const a = new Image(); a.src = IMG('face_' + id); const b = new Image(); b.src = IMG('body_' + id); }
+    for (const id of Object.keys(CHARACTERS).filter((k) => k !== 'milk')) { const a = new Image(); a.src = IMG('face_' + id); const b = new Image(); b.src = IMG('body_' + id); }
     requestAnimationFrame(frame);
   },
   lobby(el, s, c) {
@@ -462,6 +469,18 @@ export default {
     root.classList.toggle('horror', s.theme === 'horror');
     root.classList.toggle('crime', s.theme === 'crime');
     els.police.style.display = s.theme === 'crime' ? '' : 'none';
+    if (use3D() && !h3) {
+      h3 = createHorror3D(root, ctx, {
+        exit: (id) => ctx.send({ type: 'exit', room: T.rooms[S.room].id, exit: id }),
+        caught: (ch) => ctx.send({ type: 'caught', room: T.rooms[S.room].id, char: ch }),
+        timeout: () => ctx.send({ type: 'timeout' }),
+        openLock: () => openLock(T.rooms[S.room]),
+      });
+      root.prepend(h3.root);
+    }
+    if (!use3D() && h3) { h3.destroy(); h3 = null; }
+    root.classList.toggle('h3on', !!h3);
+    if (h3) h3.update(s);
     if (s.phase === 'lobby') {
       root.querySelector('.ending')?.remove(); root.querySelector('.scare')?.remove(); closeOverlay();
       els.bg.style.backgroundImage = `url(${IMG(T.rooms[0].img)})`; els.photo.style.backgroundImage = `url(${IMG(T.rooms[0].img)})`;
@@ -486,7 +505,8 @@ export default {
       lastScareN = s.scare.n;
       const r = T.rooms[Math.min(s.room, T.rooms.length - 1)];
       const ex = Object.keys(s.wrong).length ? r.exits?.find((x) => x.scare === s.scare.char) : null;
-      jumpScare(s.scare.char, s.scare.reason === 'wrong' ? ex?.peek : null, s.phase === 'dead');
+      if (h3) h3.scare(s.scare.char, s.phase === 'dead', s.lives);
+      else jumpScare(s.scare.char, s.scare.reason === 'wrong' ? ex?.peek : null, s.phase === 'dead');
     }
     // crime wrong answer
     if ((s.alarm || 0) > alarmSeen) {
