@@ -36,3 +36,24 @@ css('common-vs', `
 .vs-mid { font-weight:900; color:var(--muted); font-size:13px; }
 @media (max-width:480px){ .vs-name{max-width:80px} .vs{gap:8px} }
 `);
+
+// ---------- computer opponent difficulty (solo games) ----------
+export const LEVELS = [['easy', 'Easy'], ['medium', 'Medium'], ['hard', 'Hard']];
+export function aiLevel(game) {
+  try { return localStorage.getItem('parlor.ai.' + game) || 'medium'; } catch { return 'medium'; }
+}
+export function setAiLevel(game, lvl) { try { localStorage.setItem('parlor.ai.' + game, lvl); } catch { /* ignore */ } }
+/** Difficulty picker for the solo lobby. */
+export function difficultyLobby(el, game) {
+  const paint = () => {
+    const cur = aiLevel(game);
+    el.innerHTML = `<div class="field"><label>Computer difficulty</label><div class="seg">${LEVELS.map(([k, l]) => `<button data-lvl="${k}" class="${cur === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>`;
+    el.querySelectorAll('[data-lvl]').forEach((b) => { b.onclick = () => { setAiLevel(game, b.dataset.lvl); paint(); }; });
+  };
+  paint();
+}
+/** Extra result-card buttons: rematch at a different difficulty. */
+export function difficultyButtons(game, rematch) {
+  const cur = aiLevel(game);
+  return LEVELS.filter(([k]) => k !== cur).map(([k, l]) => ({ label: `Rematch on ${l}`, cls: 'ghost', onClick: () => { setAiLevel(game, k); rematch(); } }));
+}

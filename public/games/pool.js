@@ -1,4 +1,4 @@
-import { css, resultCard } from './common.js';
+import { css, resultCard, aiLevel, difficultyLobby, difficultyButtons } from './common.js';
 import { esc, avatar } from '/js/ui.js';
 import { W, H, R, POCKETS, HEAD_X, PoolSim, traceAim, validCuePlacement, isSolid, isStripe, STEP } from '/shared/pool-physics.js';
 
@@ -568,7 +568,7 @@ function applyState(s) {
       resultCard(root, {
         title: won ? 'You win! 🎱' : mySeat() < 0 ? `${ctx.name(s.seats[s.winner])} wins` : 'You lose',
         sub: s.msg,
-        buttons: mySeat() >= 0 ? [{ label: 'Rematch', cls: 'green', onClick: () => ctx.send({ type: 'rematch' }) }] : [],
+        buttons: mySeat() >= 0 ? [{ label: ctx.solo ? `Rematch (${{ easy: 'Easy', medium: 'Medium', hard: 'Hard' }[aiLevel('pool')]})` : 'Rematch', cls: 'green', onClick: () => ctx.send({ type: 'rematch' }) }, ...(ctx.solo ? difficultyButtons('pool', () => ctx.send({ type: 'rematch' })) : [])] : [],
       });
     }, 900);
   }
@@ -735,6 +735,7 @@ function planShot() {
       const spot = findSpot(S.kitchen, { x: -1000, y: 0 });
       const p2 = evalFrom(spot);
       if (p2 && (!plan || p2.score > plan.score)) { plan = p2; bestCue = spot; }
+      if (aiLevel('pool') === 'easy' && plan) break;
     }
     cue = bestCue || findSpot(S.kitchen, { x: -1000, y: 0 });
     plan = plan || null;
@@ -744,7 +745,11 @@ function planShot() {
     const t = legal.sort((a, b) => dist(a, cue) - dist(b, cue))[0] || balls.find((b) => b.n === 8);
     plan = { ang: Math.atan2(t.y - cue.y, t.x - cue.x), power: 0.55, spinY: 0, cue };
   }
-  plan.ang += (Math.random() - 0.5) * 0.014;
+  const lvl = aiLevel('pool');
+  const aimErr = { easy: 0.075, medium: 0.026, hard: 0.006 }[lvl] ?? 0.026;
+  plan.ang += (Math.random() - 0.5) * aimErr;
+  if (lvl === 'easy') plan.power = Math.min(1, Math.max(0.25, plan.power * (0.75 + Math.random() * 0.6)));
+  if (lvl === 'medium') plan.power = Math.min(1, plan.power * (0.9 + Math.random() * 0.2));
   plan.cue = plan.cue || (S.ballInHand ? cue : null);
   return plan;
 }
@@ -756,6 +761,7 @@ function segDist(o, a, b) {
 
 export default {
   bots: [{ id: 'cpu', name: 'Computer' }],
+  lobby(el, s, c) { if (c.solo) difficultyLobby(el, 'pool'); else el.innerHTML = ''; },
   mount(stage, c) {
     ctx = c;
     root = document.createElement('div'); root.className = 'pool';

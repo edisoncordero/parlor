@@ -1,4 +1,4 @@
-import { versus, resultCard, css } from './common.js';
+import { versus, resultCard, css, aiLevel, difficultyLobby, difficultyButtons } from './common.js';
 import { ROWS, COLS, c4Drop, c4Winner } from '/shared/games/connect4.js';
 
 css('c4', `
@@ -40,6 +40,10 @@ function heuristic(b, me) {
   return sc;
 }
 function aiMove(board, me) {
+  const lvl = aiLevel('connect4');
+  const depth = { easy: 1, medium: 3, hard: 6 }[lvl] ?? 3;
+  const noise = { easy: 60, medium: 4, hard: 0.5 }[lvl] ?? 4;
+  if (lvl === 'easy' && Math.random() < 0.35) { const ok = [0, 1, 2, 3, 4, 5, 6].filter((c) => c4Drop(board, c) >= 0); return ok[Math.floor(Math.random() * ok.length)]; }
   const order = [3, 2, 4, 1, 5, 0, 6];
   const search = (b, depth, alpha, beta, turn) => {
     const w = c4Winner(b);
@@ -60,7 +64,7 @@ function aiMove(board, me) {
   for (const c of order) {
     const r = c4Drop(board, c); if (r < 0) continue;
     const b = board.slice(); b[r * COLS + c] = me;
-    const v = search(b, 5, -Infinity, Infinity, 1 - me) + Math.random() * 0.5;
+    const v = search(b, depth, -Infinity, Infinity, 1 - me) + Math.random() * noise;
     if (v > bestV) { bestV = v; bestC = c; }
   }
   return bestC;
@@ -69,6 +73,7 @@ function aiMove(board, me) {
 let root, ctx, prevBoard = null, hoverCol = 3;
 export default {
   bots: [{ id: 'cpu', name: 'Computer' }],
+  lobby(el, s, c) { if (c.solo) difficultyLobby(el, 'connect4'); else el.innerHTML = ''; },
   mount(stage, c) { ctx = c; root = document.createElement('div'); root.className = 'c4'; stage.append(root); },
   update({ s }) {
     if (s.phase === 'lobby') { root.innerHTML = ''; prevBoard = null; return; }
@@ -117,7 +122,7 @@ export default {
         resultCard(root, {
           title: draw ? "It's a draw" : won ? 'Four in a row! 🎉' : mySeat < 0 ? `${ctx.name(s.seats[s.winner])} wins` : 'You lose',
           sub: `${ctx.name(s.seats[0])} ${s.scores[0]} — ${s.scores[1]} ${ctx.name(s.seats[1])}`,
-          buttons: mySeat >= 0 ? [{ label: 'Rematch', cls: 'green', onClick: () => ctx.send({ type: 'rematch' }) }] : [],
+          buttons: mySeat >= 0 ? [{ label: ctx.solo ? `Rematch (${{ easy: 'Easy', medium: 'Medium', hard: 'Hard' }[aiLevel('connect4')]})` : 'Rematch', cls: 'green', onClick: () => ctx.send({ type: 'rematch' }) }, ...(ctx.solo ? difficultyButtons('connect4', () => ctx.send({ type: 'rematch' })) : [])] : [],
         });
       }, 900);
     }

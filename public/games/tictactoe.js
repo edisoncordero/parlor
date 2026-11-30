@@ -1,4 +1,4 @@
-import { versus, resultCard, css } from './common.js';
+import { versus, resultCard, css, aiLevel, difficultyLobby, difficultyButtons } from './common.js';
 import { ttWinner } from '/shared/games/tictactoe.js';
 
 css('ttt', `
@@ -20,6 +20,18 @@ const X = '<svg viewBox="0 0 100 100"><path class="mark" d="M22 22 L78 78" strok
 const O = '<svg viewBox="0 0 100 100"><circle class="mark" cx="50" cy="50" r="30" stroke="#5ee7ff" stroke-width="13" fill="none" style="filter:drop-shadow(0 4px 10px #5ee7ff88)"/></svg>';
 const COLORS = ['#ff6b9a', '#5ee7ff'];
 
+function aiPick(board, me) {
+  const lvl = aiLevel('tictactoe');
+  const free = board.map((x, i) => (x === null ? i : -1)).filter((i) => i >= 0);
+  const rand = () => free[Math.floor(Math.random() * free.length)];
+  if (lvl === 'easy') return Math.random() < 0.75 ? rand() : bestMove(board, me);
+  if (lvl === 'medium') {
+    // take a win, block a loss, otherwise usually play well
+    for (const who of [me, 1 - me]) for (const i of free) { const b = board.slice(); b[i] = who; if (ttWinner(b)?.seat === who) return i; }
+    return Math.random() < 0.45 ? rand() : bestMove(board, me);
+  }
+  return bestMove(board, me);
+}
 function bestMove(board, me) {
   // perfect play via minimax, with a little randomness when several moves are equal
   const opp = 1 - me;
@@ -45,6 +57,7 @@ function bestMove(board, me) {
 let root, ctx, lastBoard = '', prevArr = [];
 export default {
   bots: [{ id: 'cpu', name: 'Computer' }],
+  lobby(el, s, c) { if (c.solo) difficultyLobby(el, 'tictactoe'); else el.innerHTML = ''; },
   mount(stage, c) {
     ctx = c;
     root = document.createElement('div'); root.className = 'ttt'; stage.append(root);
@@ -71,12 +84,12 @@ export default {
         resultCard(root, {
           title: draw ? "It's a draw" : won ? 'You win! 🎉' : mySeat < 0 ? `${ctx.name(s.seats[s.winner])} wins` : 'You lose',
           sub: `${ctx.name(s.seats[0])} ${s.scores[0]} — ${s.scores[1]} ${ctx.name(s.seats[1])}`,
-          buttons: mySeat >= 0 ? [{ label: 'Rematch', cls: 'green', onClick: () => ctx.send({ type: 'rematch' }) }] : [],
+          buttons: mySeat >= 0 ? [{ label: ctx.solo ? `Rematch (${{ easy: 'Easy', medium: 'Medium', hard: 'Hard' }[aiLevel('tictactoe')]})` : 'Rematch', cls: 'green', onClick: () => ctx.send({ type: 'rematch' }) }, ...(ctx.solo ? difficultyButtons('tictactoe', () => ctx.send({ type: 'rematch' })) : [])] : [],
         });
       }, 650);
     }
     if (ctx.solo && s.phase === 'play' && s.seats[s.turn] === 'cpu') {
-      setTimeout(() => ctx.sendAs('cpu', { type: 'move', i: bestMove(s.board.slice(), s.turn) }), 550);
+      setTimeout(() => ctx.sendAs('cpu', { type: 'move', i: aiPick(s.board.slice(), s.turn) }), 550);
     }
   },
 };
