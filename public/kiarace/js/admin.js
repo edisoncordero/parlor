@@ -13,8 +13,8 @@ async function api(path, opt = {}) {
   if (!r.ok) throw new Error(j.error || 'Request failed');
   return j;
 }
-function signOut() { token = ''; localStorage.removeItem('kiaAdminToken'); $('#login').hidden = false; $('#nav').hidden = true; document.querySelectorAll('[data-tab]').forEach(s => s.hidden = true); }
-async function signedIn() { $('#login').hidden = true; $('#nav').hidden = false; await loadSets(); tab('race'); }
+function signOut() { $('#tempWarn').hidden = true; token = ''; localStorage.removeItem('kiaAdminToken'); $('#login').hidden = false; $('#nav').hidden = true; document.querySelectorAll('[data-tab]').forEach(s => s.hidden = true); }
+async function signedIn() { $('#login').hidden = true; $('#nav').hidden = false; api('/storage').then(st => { $('#tempWarn').hidden = st.persistent; }).catch(() => { }); await loadSets(); tab('race'); }
 
 $('#goLogin').onclick = async () => { try { const j = await api('/login', { method: 'POST', body: { pass: $('#pass').value } }); token = j.token; localStorage.setItem('kiaAdminToken', token); signedIn(); } catch (e) { toast(e.message); } };
 $('#pass').onkeydown = (e) => { if (e.key === 'Enter') $('#goLogin').click(); };

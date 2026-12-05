@@ -6,3 +6,9 @@ services:
     buildCommand: npm ci --omit=dev
     startCommand: npm start
     healthCheckPath: /healthz
+    # Keeps Kia Quiz Race songs, question sets and results across deploys.
+    # The app finds the disk at /var/data on its own (no setting needed).
+    disk:
+      name: kiarace-data
+      mountPath: /var/data
+      sizeGB: 1

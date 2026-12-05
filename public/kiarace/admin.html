@@ -41,6 +41,11 @@ code{background:rgba(255,255,255,.08);padding:1px 5px;border-radius:4px}
     <nav id="nav" hidden><button data-t="race" class="on">Run a race</button><button data-t="sets">Question sets</button><button data-t="music">Music</button><button data-t="hist">Results</button><button data-t="data">Backup</button><button id="out">Sign out</button></nav>
   </header>
 
+  <div id="tempWarn" class="panel" hidden style="border-color:rgba(255,59,78,.6);background:rgba(255,59,78,.1)">
+    <b style="color:#ff8a95">Storage is temporary.</b> Uploaded songs, question changes and race results are erased every time the server redeploys or restarts.
+    To keep them, add a persistent disk in Render: open the <b>parlor</b> service → <b>Disks</b> → <b>Add Disk</b>, set <b>Mount Path</b> to <code>/var/data</code> and <b>Size</b> to <b>1 GB</b>, then save. The app uses the disk on its own, and this warning goes away. Upload the songs again after that.
+  </div>
+
   <section id="login" class="panel" hidden>
     <h2 class="disp">Sign in</h2>
     <div class="row"><div><label for="pass">Admin passcode</label><input id="pass" type="password" autocomplete="current-password"></div><button class="btn" id="goLogin">Sign in</button></div>
@@ -100,7 +105,7 @@ code{background:rgba(255,255,255,.08);padding:1px 5px;border-radius:4px}
         <span class="muted" id="mMsg"></span>
       </div>
       <table id="music" style="margin-top:12px"></table>
-      <p class="muted">Songs are stored on this server only, never in the code repository, and aren't part of Backup. Play music you have the rights to play at your event. On hosts that wipe their disk on restart (Render's free plan), upload them again after a redeploy or set <code>KIA_DATA_DIR</code> to a persistent disk.</p>
+      <p class="muted">Songs are stored on this server only, never in the code repository, and aren't part of Backup. Play music you have the rights to play at your event. They're kept as long as the server has a persistent disk (see the red warning at the top if it doesn't).</p>
     </div>
   </section>
 
@@ -112,7 +117,7 @@ code{background:rgba(255,255,255,.08);padding:1px 5px;border-radius:4px}
   <section data-tab="data" hidden>
     <div class="panel">
       <h2 class="disp">Backup &amp; restore</h2>
-      <p class="muted">Question sets and results are saved on the server. On hosts that wipe their disk when they restart (Render's free plan does), download a backup after you change questions and restore it after a redeploy, or set <code>KIA_DATA_DIR</code> to a persistent disk.</p>
+      <p class="muted">Question sets and results are saved on the server, and kept across deploys once it has a persistent disk. A backup file is still a good idea before big changes. Songs aren't included: keep your own copies.</p>
       <div class="row"><button class="btn alt" id="exp">Download backup</button><label class="btn ghost" style="cursor:pointer">Restore backup<input type="file" id="imp" accept="application/json" hidden></label></div>
     </div>
   </section>
