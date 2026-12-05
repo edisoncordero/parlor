@@ -71,3 +71,21 @@ public/assets/horror/      Deadly Whispers stills from Higgsfield (characters + 
 
 ### Editing escape-room content
 Every room, clue, exit, puzzle and scripted scare is data in `public/shared/escape-scenarios.js`. Text can be a function of the per-game random variables (`gen`), which is how answers change every playthrough. Positions are percentages of the room photo. To add your own Higgsfield images, drop a `.webp` into `public/assets/horror/` and reference it by name.
+
+## Kia Quiz Race
+
+A multiplayer street race for sales training, built on the Redline Heat driving engine. Up to 30 drivers race on their phones. At every checkpoint they stop and answer a quiz question. A wrong answer gives a 3-second lockout and the choices reshuffle. A fast, first-try correct answer fills the nitro tank. The TV shows the QR code, then a live neon map with every driver's emoji, a leaderboard and an event ticker. After the race it shows a podium and the questions people missed most.
+
+- **Admin:** `/kiarace/admin.html`. Sign in with the `KIA_ADMIN_PASSCODE` environment variable. If it is not set, the server prints a one-time passcode in its log when it starts. From there you can:
+  - edit question sets (one at a time, or bulk paste from a spreadsheet)
+  - create a race and open its TV view
+  - read results and export them as CSV
+  - download or restore a backup
+- **TV:** `/kiarace/tv.html?c=CODE`. It opens from the admin page. The Start, End and Rematch buttons and the remove-player ✕ only show in a browser that is signed in as admin.
+- **Phones:** scan the QR code, or open `/kiarace/?c=CODE`. Players pick a name, an emoji, a car and a paint colour. All cars use the same physics, so the quiz decides the race. Reloading the page mid-race rejoins where the player was.
+- **Data:** question sets and results are saved in `data/kiarace.json` (`KIA_DATA_DIR` sets the folder). Some hosts, such as Render's free plan, wipe the disk on every restart. There, use Backup → Download and restore after a redeploy, or point `KIA_DATA_DIR` at a persistent disk.
+- **Code:**
+  - `server/kiarace.js`: the Socket.IO namespace `/kiarace` and the `/api/kiarace/*` routes.
+  - `public/kiarace/`: the phone, TV and admin pages.
+  - `public/kiarace/js/route.js`: route maths shared by the server and the browser.
+  - The engine files (`world`, `cars`, `fx`, `audio`, `assets`) are copied from Redline Heat. Phones download only the city and their own car.
