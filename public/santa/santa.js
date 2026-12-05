@@ -165,7 +165,7 @@ function onClipEnded(v) {
 }
 function laugh() {
   const now = performance.now();
-  if (laughing || !usable('laugh') || now - lastLaugh < 9000) return;
+  if (laughing || !usable('laugh') || now - lastLaugh < 30000) return;
   lastLaugh = now; laughing = true;
   const before = face;
   showClip(vids.laugh, { restart: true });
@@ -349,7 +349,7 @@ async function startCall(s) {
       onMessage: ({ message, source, role }) => {
         const who = source || role;
         if (who === 'ai' || who === 'agent') {
-          if (/\bho[\s,.!-]*ho\b/i.test(message)) laugh();
+          if (/\bho[\s,.!-]*ho[\s,.!-]*ho\b/i.test(message)) laugh();
           if (settings.captions) {
             clearTimeout(captionTimer);
             caption.textContent = message;
