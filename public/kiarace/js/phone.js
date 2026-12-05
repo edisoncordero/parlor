@@ -5,6 +5,7 @@ import { CARS, Vehicle, collideStatic, setEnv } from './cars.js?v=22';
 import { buildCarMesh as buildModel, liteCarGeos } from './carmodels.js?v=22';
 import { TIMES, makeSky, Post, Particles, Skids, ReflectionProbe } from './fx.js?v=22';
 import { Audio } from './audio.js?v=22';
+import { Music } from './music.js';
 import { loadAssets, ASSETS, CITY_ASSETS } from './assets.js?v=22';
 import { progressAt, GATE_R } from './route.js';
 import { ROSTER, EMOJIS, PAINTS, hex, fmtT, ordinal, esc } from './common.js';
@@ -42,6 +43,7 @@ $('#jGo').onclick = () => {
   me.code = $('#jCode').value.trim().toUpperCase(); me.name = $('#jName').value.trim();
   if (!me.code) return ($('#joinErr').textContent = 'Enter the race code shown on the TV.');
   if (!me.name) return ($('#joinErr').textContent = 'Enter your name.');
+  game.music.setMode('lobby'); // start the music inside the tap, or the browser blocks it
   persist(); $('#joinErr').textContent = ''; $('#jGo').disabled = true; $('#jGo').textContent = 'Joining…';
   game.join().finally(() => { $('#jGo').disabled = false; $('#jGo').textContent = 'Join race'; });
 };
@@ -55,6 +57,12 @@ class Game {
     this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(62, 1, 0.4, 2600);
     this.post = new Post(this.r); this.post.setMSAA(isTouch ? 0 : 4);
     this.audio = new Audio(); this.keys = new Set(); this.stick = null;
+    this.music = new Music({ volume: 0.7 });
+    const mUI = () => { const on = this.music.on; $('#wMusic').hidden = !this.music.list('lobby').length && !this.music.list('race').length; $('#wMusic').textContent = on ? '♪ Music on' : '♪ Music off'; $('#hMusic').classList.toggle('off', !on); const t = this.music.playing && this.music.title; $('#wSong').textContent = t ? '♪ ' + t : ''; };
+    this.music.onChange(mUI); this.music.el.addEventListener('playing', mUI); this.music.el.addEventListener('pause', mUI);
+    $('#wMusic').onclick = () => this.music.toggle(); $('#hMusic').onclick = (e) => { e.stopPropagation(); this.music.toggle(); };
+    // phones often create the audio context outside a tap; wake it on the next touch
+    addEventListener('pointerdown', () => { const c = this.audio.ctx; if (c && c.state === 'suspended' && !document.hidden) c.resume(); }, true);
     this.ghosts = new Map(); this.players = new Map(); this.snaps = [];
     this.state = 'form'; this.race = null; this.offset = 0; this.cp = 0; this.atGate = false; this.finished = false; this.question = null;
     this.camYaw = 0; this.t = 0; this.posT = 0; this.dyn = 1; this.ftAvg = 1 / 60; this.dynT = 2; this.prog = 0; this.lastPlace = 0;
@@ -67,9 +75,10 @@ class Game {
     this.socket.on('snap', (m) => this.onSnap(m));
     this.socket.on('question', (q) => this.showQuestion(q));
     this.socket.on('results', (m) => this.onResults(m));
+    this.socket.on('music', (t) => this.music.setTracks(t));
     this.socket.on('rematch', (m) => this.onRematch(m));
     this.socket.on('kicked', () => { this.joined = false; this.toScreen('form'); $('#joinErr').textContent = 'The host removed you from this race.'; });
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) this.wake(); if (this.audio.ctx) document.hidden ? this.audio.ctx.suspend() : this.audio.ctx.resume(); });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) this.wake(); if (this.audio.ctx) document.hidden ? this.audio.ctx.suspend() : this.audio.ctx.resume(); document.hidden ? this.music.el.pause() : this.music.play(); });
     if (me.code && saved.joined === me.code && me.name) this.join(); // came back after a reload: rejoin straight away
   }
   resize() { const w = innerWidth, h = innerHeight; this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); const pr = this.r.getPixelRatio(); this.post.scale = this.dyn; this.post.setSize(w * pr, h * pr); }
@@ -102,7 +111,8 @@ class Game {
     const audioP = this.audio.init((p) => { }).catch(e => console.warn('audio', e));
     if (!this.world) await this.boot();
     await this.ensureCar();
-    await audioP; if (this.audio.ready && !this.pVoice) { this.pVoice = this.audio.createEngine(false); this.pVoice && this.pVoice.use(CARS[me.car].snd); }
+    await audioP; if (this.audio.ctx) { this.audio.musicBus.gain.value = 0.6; this.music.attach(this.audio.ctx, this.audio.musicBus); }
+    if (this.audio.ready && !this.pVoice) { this.pVoice = this.audio.createEngine(false); this.pVoice && this.pVoice.use(CARS[me.car].snd); }
     this.placeForState();
     if (this.race) this.onLobby({ race: this.race, players: [...this.players.values()] }); // refresh the waiting text now that loading is done
   }
@@ -135,6 +145,7 @@ class Game {
     this.state = s;
     $('#join').hidden = s !== 'form'; $('#wait').hidden = s !== 'wait'; $('#results').hidden = s !== 'results';
     $('#hud').hidden = s !== 'drive'; $('#touch').hidden = s !== 'drive' || !isTouch;
+    this.music.setMode(s === 'drive' ? 'race' : s === 'form' ? (this.music.mode || null) : 'lobby'); // waiting and results: lobby songs; racing: race songs
     if (s !== 'drive') this.closeQuiz();
   }
   placeForState() {

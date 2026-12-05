@@ -77,18 +77,54 @@ export function attachKiaRace(app, io, root) {
   });
 
   // races
-  api.get('/races', needAdmin, (_req, res) => res.json([...races.values()].map(r => ({ code: r.code, setName: r.setName, state: r.state, players: r.players.size, checkpoints: r.cpCount, created: r.created }))));
+  api.get('/races', needAdmin, (_req, res) => res.json([...races.values()].map(r => ({ code: r.code, setName: r.setName, state: r.state, players: r.players.size, connected: [...r.players.values()].filter(p => p.connected).length, checkpoints: r.cpCount, created: r.created }))));
   api.post('/races', needAdmin, (req, res) => {
     const set = db.sets.find(s => s.id === req.body?.setId); if (!set) return res.status(400).json({ error: 'Pick a question set' });
     const want = Math.max(1, Math.min(15, parseInt(req.body?.checkpoints, 10) || 6));
     const cpCount = Math.min(want, set.questions.length);
     const r = newRace(set, cpCount, req.body?.title); res.json({ code: r.code });
   });
+  api.post('/races/:code/start', needAdmin, (req, res) => { const r = races.get(String(req.params.code).toUpperCase()); if (!r) return res.status(404).json({ error: 'No such race' }); const err = startRace(r); err ? res.status(400).json({ error: err }) : res.json({ ok: true }); });
   api.post('/races/:code/end', needAdmin, (req, res) => { const r = races.get(String(req.params.code).toUpperCase()); if (!r) return res.status(404).json({ error: 'No such race' }); finish(r, 'Ended by host'); res.json({ ok: true }); });
   api.get('/history', needAdmin, (_req, res) => res.json(db.history.slice().reverse()));
   api.delete('/history/:id', needAdmin, (req, res) => { db.history = db.history.filter(h => h.id !== req.params.id); save(); res.json({ ok: true }); });
   // public: is this code a live race? (join page)
   api.get('/race/:code', (req, res) => { const r = races.get(String(req.params.code).toUpperCase()); if (!r) return res.status(404).json({ error: 'Race not found' }); res.json({ code: r.code, state: r.state, title: r.title, players: r.players.size, max: MAX_PLAYERS }); });
+  // ---------- music: uploaded by the admin, kept on this server (never in git) ----------
+  // db.music = [{ id, name, slot: 'lobby' | 'race' | 'both', file, type, size }] — order is play order.
+  const musicDir = path.join(dir, 'music');
+  db.music = (Array.isArray(db.music) ? db.music : []).filter(t => fs.existsSync(path.join(musicDir, t.file)));
+  const AUDIO_EXT = { 'audio/mp4': 'm4a', 'audio/x-m4a': 'm4a', 'audio/m4a': 'm4a', 'audio/aac': 'aac', 'audio/mpeg': 'mp3', 'audio/mp3': 'mp3', 'audio/ogg': 'ogg', 'audio/wav': 'wav', 'audio/x-wav': 'wav', 'audio/webm': 'webm', 'video/mp4': 'm4a' };
+  const SLOTS = ['lobby', 'race', 'both'];
+  const pubTrack = (t) => ({ id: t.id, name: t.name, slot: t.slot, size: t.size, url: `/api/kiarace/music/${t.id}` });
+  api.get('/music', (_req, res) => { res.setHeader('Cache-Control', 'no-cache'); res.json(db.music.map(pubTrack)); });
+  api.get('/music/:id', (req, res) => {
+    const t = db.music.find(x => x.id === req.params.id); if (!t) return res.status(404).end();
+    res.sendFile(path.join(musicDir, t.file), { headers: { 'Content-Type': t.type, 'Cache-Control': 'public, max-age=604800, immutable' } });
+  });
+  api.post('/music', needAdmin, express.raw({ type: () => true, limit: '40mb' }), (req, res) => {
+    const type = String(req.get('content-type') || '').split(';')[0].trim().toLowerCase(); const ext = AUDIO_EXT[type];
+    if (!ext) return res.status(400).json({ error: 'Upload an audio file (m4a, mp3, aac, ogg, wav).' });
+    if (!req.body?.length) return res.status(400).json({ error: 'The file is empty' });
+    const id = 'm' + rid(8); const file = id + '.' + ext;
+    const slot = SLOTS.includes(req.get('x-slot')) ? req.get('x-slot') : 'both';
+    const name = clean((() => { try { return decodeURIComponent(req.get('x-name') || ''); } catch { return ''; } })(), 80).replace(/\.[a-z0-9]{2,4}$/i, '') || 'Track';
+    try { fs.mkdirSync(musicDir, { recursive: true }); fs.writeFileSync(path.join(musicDir, file), req.body); } catch (e) { return res.status(500).json({ error: 'Could not save the file: ' + e.message }); }
+    db.music.push({ id, name, slot, file, type: type === 'video/mp4' ? 'audio/mp4' : type, size: req.body.length }); save(); musicChanged(); res.json(pubTrack(db.music.at(-1)));
+  });
+  api.put('/music/:id', needAdmin, (req, res) => {
+    const t = db.music.find(x => x.id === req.params.id); if (!t) return res.status(404).json({ error: 'No such track' });
+    if (SLOTS.includes(req.body?.slot)) t.slot = req.body.slot; if (req.body?.name != null) t.name = clean(req.body.name, 80) || t.name;
+    const mv = parseInt(req.body?.move, 10); if (mv === -1 || mv === 1) { const i = db.music.indexOf(t), j = i + mv; if (j >= 0 && j < db.music.length) [db.music[i], db.music[j]] = [db.music[j], db.music[i]]; }
+    save(); musicChanged(); res.json(pubTrack(t));
+  });
+  api.delete('/music/:id', needAdmin, (req, res) => {
+    const t = db.music.find(x => x.id === req.params.id); if (!t) return res.status(404).json({ error: 'No such track' });
+    db.music = db.music.filter(x => x !== t); try { fs.unlinkSync(path.join(musicDir, t.file)); } catch { }
+    save(); musicChanged(); res.json({ ok: true });
+  });
+  function musicChanged() { nsp.emit('music', db.music.map(pubTrack)); }
+
   app.use('/api/kiarace', api);
 
   // ---------- races ----------
@@ -119,6 +155,14 @@ export function attachKiaRace(app, io, root) {
   function sendLobby(r) { const race = raceInfo(r); if (r.state !== 'lobby') delete race.route; nsp.to(roomAll(r)).emit('lobby', { race, players: [...r.players.values()].map(pubPlayer) }); }
   function event(r, text, kind = 'info') { const e = { t: Date.now(), text, kind }; r.events.push(e); if (r.events.length > 40) r.events.shift(); nsp.to(roomTV(r)).emit('event', e); }
 
+  function startRace(r) {
+    if (r.state !== 'lobby') return 'Race already started';
+    if (!r.players.size) return 'Nobody has joined yet';
+    r.state = 'countdown'; r.startAt = Date.now() + COUNTDOWN_MS; let n = 0;
+    for (const p of r.players.values()) { const g = gridSlot(r.route, n++); Object.assign(p, { x: g.x, z: g.z, yaw: g.yaw, grid: g, prog: 0, cp: 0, q: null, lockUntil: 0, results: [], finishedAt: 0 }); }
+    lobby(r); nsp.to(roomAll(r)).emit('start', { startAt: r.startAt, now: Date.now(), grids: Object.fromEntries([...r.players.values()].map(p => [p.id, p.grid])) });
+    event(r, 'Race started. Good luck!', 'go'); return null;
+  }
   function standings(r) {
     const list = [...r.players.values()];
     list.sort((a, b) => (a.finishedAt && b.finishedAt) ? a.finishedAt - b.finishedAt : a.finishedAt ? -1 : b.finishedAt ? 1 : b.prog - a.prog);
@@ -168,12 +212,7 @@ export function attachKiaRace(app, io, root) {
     });
     socket.on('tv:start', (_m, ack) => {
       const r = race; if (!r || !socket.data.admin) return ok(ack, { error: 'Admin only' });
-      if (r.state !== 'lobby') return ok(ack, { error: 'Race already started' });
-      if (!r.players.size) return ok(ack, { error: 'Nobody has joined yet' });
-      r.state = 'countdown'; r.startAt = Date.now() + COUNTDOWN_MS; let n = 0;
-      for (const p of r.players.values()) { const g = gridSlot(r.route, n++); Object.assign(p, { x: g.x, z: g.z, yaw: g.yaw, grid: g, prog: 0, cp: 0, q: null, lockUntil: 0, results: [], finishedAt: 0 }); }
-      lobby(r); nsp.to(roomAll(r)).emit('start', { startAt: r.startAt, now: Date.now(), grids: Object.fromEntries([...r.players.values()].map(p => [p.id, p.grid])) });
-      event(r, 'Race started. Good luck!', 'go'); ok(ack, { ok: true });
+      const err = startRace(r); ok(ack, err ? { error: err } : { ok: true });
     });
     socket.on('tv:kick', ({ id } = {}, ack) => {
       const r = race; if (!r || !socket.data.admin) return ok(ack, { error: 'Admin only' });

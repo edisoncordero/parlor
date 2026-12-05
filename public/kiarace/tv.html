@@ -36,6 +36,10 @@ body{font-size:1.15vw}
 #admin{position:fixed;right:1.5vw;bottom:1.5vw;display:flex;gap:.8vw;align-items:center}
 #admin .btn{font-size:1.1vw}
 #msg{color:var(--amber);font-weight:700}
+#tvMusic{position:fixed;left:41vw;bottom:1.5vw;z-index:5;max-width:30vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:rgba(5,6,10,.75);border:1px solid rgba(25,230,255,.5);color:var(--cyan);border-radius:999px;padding:.5vw 1.1vw;font:700 1vw var(--f-body);cursor:pointer}
+#tvMusic.off{color:var(--dim);border-color:var(--line)}
+#tvMusic.ask{background:var(--cyan);color:#05060a;animation:pulse 1.2s infinite}
+@keyframes pulse{50%{box-shadow:0 0 24px var(--cyan)}}
 /* race */
 #race{display:grid;grid-template-columns:1fr 24vw}
 #map{width:100%;height:100%;display:block}
@@ -100,6 +104,7 @@ body{font-size:1.15vw}
 </section>
 
 <div id="bigc"></div>
+<button id="tvMusic" hidden>♪ Music on</button>
 <div id="admin" hidden>
   <span id="msg"></span>
   <button class="btn ghost" id="aFull">Full screen</button>

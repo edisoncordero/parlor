@@ -40,6 +40,9 @@ html,body{overflow:hidden;touch-action:none;user-select:none;-webkit-user-select
 #hud{position:fixed;inset:0;pointer-events:none;font-family:var(--f-disp)}
 #pos{position:absolute;left:calc(12px + env(safe-area-inset-left));top:calc(10px + env(safe-area-inset-top));font-weight:900;font-size:40px;line-height:1;font-style:italic}
 #pos small{font-size:.45em;color:var(--dim)}
+#hMusic{position:absolute;left:calc(12px + env(safe-area-inset-left));top:calc(62px + env(safe-area-inset-top));width:38px;height:38px;border-radius:50%;border:2px solid rgba(25,230,255,.6);background:rgba(5,6,10,.6);color:#19e6ff;font-size:18px;pointer-events:auto;cursor:pointer;padding:0}
+#hMusic.off{border-color:rgba(255,255,255,.25);color:rgba(255,255,255,.35);text-decoration:line-through}
+.song{margin-top:10px;color:var(--dim);font-size:13px;min-height:1em}
 #cpTxt{position:absolute;left:50%;top:calc(10px + env(safe-area-inset-top));transform:translateX(-50%);font-size:14px;letter-spacing:.14em;padding:6px 14px;font-weight:700;white-space:nowrap}
 #timer{position:absolute;right:calc(12px + env(safe-area-inset-right));top:calc(12px + env(safe-area-inset-top));font-size:18px;font-weight:700}
 #mini{position:absolute;right:calc(10px + env(safe-area-inset-right));top:calc(40px + env(safe-area-inset-top));width:120px;height:120px;border-radius:50%;border:2px solid rgba(25,230,255,.55);box-shadow:0 0 16px rgba(25,230,255,.35);background:rgba(5,6,10,.6)}
@@ -113,7 +116,9 @@ html,body{overflow:hidden;touch-action:none;user-select:none;-webkit-user-select
     <div id="bar"><i></i></div>
     <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
       <button class="btn ghost" id="wEdit" hidden>Change car or name</button>
+      <button class="btn ghost mBtn" id="wMusic" hidden>♪ Music on</button>
     </div>
+    <div id="wSong" class="song"></div>
   </div>
 </section>
 
@@ -126,6 +131,7 @@ html,body{overflow:hidden;touch-action:none;user-select:none;-webkit-user-select
   <div id="big"></div>
   <div id="toast"></div>
   <div id="hint"></div>
+  <button id="hMusic" class="mBtn" aria-label="Music on or off">♪</button>
 </div>
 <div id="touch" hidden>
   <div id="stick"><div id="knob"></div></div>

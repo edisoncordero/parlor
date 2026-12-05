@@ -21,7 +21,8 @@ table{width:100%;border-collapse:collapse}
 td,th{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
 th{font-size:12px;color:var(--dim);text-transform:uppercase;letter-spacing:.1em}
 .q-choices{font-size:14px;color:var(--dim)} .q-choices b{color:var(--lime);font-weight:700}
-.sm{padding:5px 10px;font-size:13px;border-radius:6px;border:1px solid var(--line);background:rgba(255,255,255,.06);cursor:pointer}
+.sm{padding:5px 10px;font-size:13px;border-radius:6px;border:1px solid var(--line);background:rgba(255,255,255,.06);cursor:pointer;color:var(--chalk);text-decoration:none;display:inline-block;font-family:inherit}
+.sm:disabled{opacity:.4;cursor:default}
 .sm.red{border-color:rgba(255,59,78,.5);color:#ff8a95}
 textarea{width:100%;min-height:150px;font-family:ui-monospace,Menlo,monospace;font-size:13px}
 #qForm .ch{display:grid;grid-template-columns:auto 1fr;gap:8px;align-items:center;margin-bottom:6px}
@@ -37,7 +38,7 @@ code{background:rgba(255,255,255,.08);padding:1px 5px;border-radius:4px}
 <main>
   <header>
     <h1 class="disp neon slant">Kia Quiz Race · Admin</h1>
-    <nav id="nav" hidden><button data-t="race" class="on">Run a race</button><button data-t="sets">Question sets</button><button data-t="hist">Results</button><button data-t="data">Backup</button><button id="out">Sign out</button></nav>
+    <nav id="nav" hidden><button data-t="race" class="on">Run a race</button><button data-t="sets">Question sets</button><button data-t="music">Music</button><button data-t="hist">Results</button><button data-t="data">Backup</button><button id="out">Sign out</button></nav>
   </header>
 
   <section id="login" class="panel" hidden>
@@ -55,7 +56,7 @@ code{background:rgba(255,255,255,.08);padding:1px 5px;border-radius:4px}
         <div style="flex:1;min-width:200px"><label for="rTitle">Title on the TV (optional)</label><input id="rTitle" maxlength="60" placeholder="e.g. Q3 Delivery Masters Cup"></div>
         <button class="btn" id="rGo">Create race &amp; open TV</button>
       </div>
-      <p class="muted">Each driver gets that many questions drawn at random from the set, in their own order, so neighbours can't copy. Open the TV link on the screen everyone can see; the Start button appears there because this browser is signed in. To use a different computer for the TV, sign in to this page on that computer first.</p>
+      <p class="muted">Each driver gets that many questions drawn at random from the set, in their own order, so neighbours can't copy. Open the TV link on the screen everyone can see. Once everyone is in, press <b>▶ Start race</b> under Live races below (driver counts update live), or the Start button on the TV, which appears because this browser is signed in. To use a different computer for the TV, sign in to this page on that computer first.</p>
     </div>
     <div class="panel"><h2 class="disp">Live races</h2><table id="races"></table></div>
   </section>
@@ -86,6 +87,20 @@ code{background:rgba(255,255,255,.08);padding:1px 5px;border-radius:4px}
         <textarea id="bulk" placeholder="What is our delivery promise? | Same day | Next week | Whenever | Never | A | We hand over the same day the deal is signed. | Delivery"></textarea>
         <div class="row" style="margin-top:8px"><button class="btn alt" id="bulkGo" type="button">Add to this set</button><span class="muted" id="bulkMsg"></span></div>
       </div>
+    </div>
+  </section>
+
+  <section data-tab="music" hidden>
+    <div class="panel">
+      <h2 class="disp">Music</h2>
+      <p class="muted" style="margin-top:0"><b>Waiting screen</b> songs play on the TV lobby, on phones while drivers wait, and on the results. <b>Race</b> songs play from the countdown to the finish. Tracks play in this order and loop. Phones have a ♪ button to mute, and the TV has one along the bottom of the screen. If the TV says “Click to start the music”, click it once: browsers only play sound after a click.</p>
+      <div class="row">
+        <div><label for="mSlot">Play during</label><select id="mSlot"><option value="lobby">Waiting screen</option><option value="race">Race</option><option value="both">Both</option></select></div>
+        <label class="btn alt" style="cursor:pointer">Upload songs<input type="file" id="mFile" accept="audio/*,.m4a,.mp3,.aac" multiple hidden></label>
+        <span class="muted" id="mMsg"></span>
+      </div>
+      <table id="music" style="margin-top:12px"></table>
+      <p class="muted">Songs are stored on this server only, never in the code repository, and aren't part of Backup. Play music you have the rights to play at your event. On hosts that wipe their disk on restart (Render's free plan), upload them again after a redeploy or set <code>KIA_DATA_DIR</code> to a persistent disk.</p>
     </div>
   </section>
 

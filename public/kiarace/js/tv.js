@@ -1,5 +1,6 @@
 // Kia Quiz Race — TV: QR lobby, live neon race map with emoji racers, results and coaching report.
 import { ROSTER, hex, fmtT, ordinal, esc } from './common.js';
+import { Music } from './music.js';
 
 const $ = (s) => document.querySelector(s);
 const code = (new URLSearchParams(location.search).get('c') || '').toUpperCase();
@@ -7,6 +8,17 @@ const token = localStorage.getItem('kiaAdminToken') || '';
 const carName = (id) => (ROSTER.find(c => c.id === id) || {}).short || id;
 const S = { race: null, players: new Map(), snaps: [], offset: 0, admin: false, events: [] };
 const socket = io('/kiarace', { transports: ['websocket', 'polling'] });
+// music: lobby songs on the waiting screen and results, race songs from the countdown on
+const music = new Music({ volume: 0.9 });
+const mUI = () => {
+  const b = $('#tvMusic'), any = music.tracks.length; b.hidden = !any; if (!any) return;
+  b.classList.toggle('off', !music.on);
+  b.textContent = !music.on ? '♪ Music off' : music.blocked ? '♪ Click to start the music' : music.playing && music.title ? '♪ ' + music.title : '♪ Music on';
+  b.classList.toggle('ask', music.on && music.blocked);
+};
+music.onChange(mUI); music.el.addEventListener('playing', mUI); music.el.addEventListener('pause', mUI);
+$('#tvMusic').onclick = () => { if (music.blocked) music.play(); else music.toggle(); };
+socket.on('music', (t) => music.setTracks(t));
 
 const joinUrl = `${location.origin}/kiarace/?c=${code}`;
 $('#qr').src = '/api/qr?text=' + encodeURIComponent(joinUrl);
@@ -24,7 +36,7 @@ socket.on('start', (m) => { S.offset = m.now - Date.now(); S.race.startAt = m.st
 socket.on('results', (m) => { if (m.results) showResults(m.results); });
 socket.on('rematch', (m) => { S.race = m.race; S.snaps = []; $('#ticker').innerHTML = ''; show('lobby'); });
 
-function show(s) { for (const id of ['lobby', 'race', 'results']) $('#' + id).hidden = id !== s; $('#aStart').hidden = s !== 'lobby'; $('#aEnd').hidden = s !== 'race'; $('#aRe').hidden = s !== 'results'; }
+function show(s) { music.setMode(s === 'race' ? 'race' : 'lobby'); for (const id of ['lobby', 'race', 'results']) $('#' + id).hidden = id !== s; $('#aStart').hidden = s !== 'lobby'; $('#aEnd').hidden = s !== 'race'; $('#aRe').hidden = s !== 'results'; }
 function onLobby({ race, players }) {
   if (!race.route && S.race) race.route = S.race.route;
   S.race = race; S.players = new Map(players.map(p => [p.id, p]));

@@ -7,7 +7,7 @@ let sets = [], cur = null, editIdx = -1;
 
 const toast = (t) => { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 2600); };
 async function api(path, opt = {}) {
-  const r = await fetch('/api/kiarace' + path, { ...opt, headers: { 'content-type': 'application/json', 'x-kia-token': token, ...(opt.headers || {}) }, body: opt.body && typeof opt.body !== 'string' ? JSON.stringify(opt.body) : opt.body });
+  const r = await fetch('/api/kiarace' + path, { ...opt, headers: { 'content-type': 'application/json', 'x-kia-token': token, ...(opt.headers || {}) }, body: opt.body && typeof opt.body !== 'string' && !(opt.body instanceof Blob) ? JSON.stringify(opt.body) : opt.body });
   const j = await r.json().catch(() => ({}));
   if (r.status === 401 && path !== '/login') { signOut(); throw new Error(j.error || 'Sign in again'); }
   if (!r.ok) throw new Error(j.error || 'Request failed');
@@ -23,7 +23,8 @@ $('#nav').onclick = (e) => { const b = e.target.closest('button[data-t]'); if (b
 function tab(t) {
   document.querySelectorAll('#nav button[data-t]').forEach(b => b.classList.toggle('on', b.dataset.t === t));
   document.querySelectorAll('[data-tab]').forEach(s => s.hidden = s.dataset.tab !== t);
-  if (t === 'race') loadRaces(); if (t === 'hist') loadHist(); if (t === 'sets') renderSets();
+  if (t === 'race') loadRaces(); if (t === 'hist') loadHist(); if (t === 'sets') renderSets(); if (t === 'music') loadMusic();
+  clearInterval(tab.poll); if (t === 'race') tab.poll = setInterval(() => { if (!document.hidden) loadRaces().catch(() => { }); }, 3000); // live driver counts
 }
 
 // ---------- races ----------
@@ -34,9 +35,39 @@ $('#rGo').onclick = async () => {
 };
 async function loadRaces() {
   const list = await api('/races');
-  $('#races').innerHTML = list.length ? '<tr><th>Code</th><th>Set</th><th>State</th><th>Drivers</th><th></th></tr>' + list.sort((a, b) => b.created - a.created).map(r => `<tr><td><b class="disp">${r.code}</b></td><td>${esc(r.setName)} · ${r.checkpoints} CP</td><td>${r.state}</td><td>${r.players}</td><td style="text-align:right"><a class="sm" href="/kiarace/tv.html?c=${r.code}" target="_blank">Open TV</a> <a class="sm" href="/kiarace/?c=${r.code}" target="_blank">Join link</a> ${r.state !== 'done' ? `<button class="sm red" data-end="${r.code}">End</button>` : ''}</td></tr>`).join('') : '<tr><td class="muted">No races yet.</td></tr>';
+  const st = { lobby: 'Waiting for drivers', countdown: 'Starting', racing: 'Racing', done: 'Finished' };
+  $('#races').innerHTML = list.length ? '<tr><th>Code</th><th>Set</th><th>State</th><th>Drivers</th><th></th></tr>' + list.sort((a, b) => b.created - a.created).map(r => `<tr><td><b class="disp">${r.code}</b></td><td>${esc(r.setName)} · ${r.checkpoints} CP</td><td>${st[r.state] || r.state}</td><td><b>${r.players}</b>${r.connected < r.players ? ` <span class="muted">(${r.players - r.connected} offline)</span>` : ''}</td><td style="text-align:right">${r.state === 'lobby' ? `<button class="sm" style="background:var(--lime);color:#05060a;font-weight:800" data-start="${r.code}" ${r.players ? '' : 'disabled title="Nobody has joined yet"'}>▶ Start race</button> ` : ''}<a class="sm" href="/kiarace/tv.html?c=${r.code}" target="_blank">Open TV</a> <a class="sm" href="/kiarace/?c=${r.code}" target="_blank">Join link</a> ${r.state !== 'done' ? `<button class="sm red" data-end="${r.code}">End</button>` : ''}</td></tr>`).join('') : '<tr><td class="muted">No races yet.</td></tr>';
 }
-$('#races').onclick = async (e) => { const b = e.target.closest('[data-end]'); if (!b || !confirm('End this race?')) return; await api(`/races/${b.dataset.end}/end`, { method: 'POST' }); loadRaces(); };
+$('#races').onclick = async (e) => {
+  const s = e.target.closest('[data-start]');
+  if (s) { if (!confirm(`Start race ${s.dataset.start} now? Drivers who haven't joined yet can't join after the start.`)) return; try { await api(`/races/${s.dataset.start}/start`, { method: 'POST' }); toast('Race started. 5-second countdown on every screen.'); } catch (err) { toast(err.message); } return loadRaces(); }
+  const b = e.target.closest('[data-end]'); if (!b || !confirm('End this race?')) return; await api(`/races/${b.dataset.end}/end`, { method: 'POST' }); loadRaces();
+};
+
+// ---------- music ----------
+const SLOT = { lobby: 'Waiting screen', race: 'Race', both: 'Both' };
+let tracks = [];
+async function loadMusic() {
+  tracks = await api('/music');
+  $('#music').innerHTML = tracks.length ? '<tr><th>#</th><th>Song</th><th>Plays during</th><th></th></tr>' + tracks.map((t, i) => `<tr><td class="muted">${i + 1}</td><td><b>${esc(t.name)}</b> <span class="muted">${(t.size / 1048576).toFixed(1)} MB</span></td><td><select data-slot="${t.id}">${Object.entries(SLOT).map(([k, v]) => `<option value="${k}" ${k === t.slot ? 'selected' : ''}>${v}</option>`).join('')}</select></td><td style="text-align:right;white-space:nowrap"><button class="sm" data-play="${t.id}">▶ Preview</button> <button class="sm" data-mv="-1" data-id="${t.id}" ${i ? '' : 'disabled'}>↑</button> <button class="sm" data-mv="1" data-id="${t.id}" ${i < tracks.length - 1 ? '' : 'disabled'}>↓</button> <button class="sm red" data-del="${t.id}">Delete</button></td></tr>`).join('') : '<tr><td class="muted">No songs yet. Upload some above.</td></tr>';
+}
+const preview = new Audio();
+$('#music').onclick = async (e) => {
+  const p = e.target.closest('[data-play]'); if (p) { const t = tracks.find(x => x.id === p.dataset.play); if (preview.dataset.id === t.id && !preview.paused) { preview.pause(); p.textContent = '▶ Preview'; return; } document.querySelectorAll('[data-play]').forEach(b => b.textContent = '▶ Preview'); preview.src = t.url; preview.dataset.id = t.id; preview.play(); p.textContent = '■ Stop'; return; }
+  const m = e.target.closest('[data-mv]'); if (m) { await api('/music/' + m.dataset.id, { method: 'PUT', body: { move: +m.dataset.mv } }); return loadMusic(); }
+  const d = e.target.closest('[data-del]'); if (d) { if (!confirm('Delete this song from the server?')) return; if (preview.dataset.id === d.dataset.del) preview.pause(); await api('/music/' + d.dataset.del, { method: 'DELETE' }); loadMusic(); }
+};
+$('#music').onchange = async (e) => { const s = e.target.closest('[data-slot]'); if (!s) return; try { await api('/music/' + s.dataset.slot, { method: 'PUT', body: { slot: s.value } }); toast('Saved'); } catch (err) { toast(err.message); } };
+$('#mFile').onchange = async (e) => {
+  const files = [...e.target.files]; e.target.value = '';
+  for (const [i, f] of files.entries()) {
+    $('#mMsg').textContent = `Uploading ${i + 1} of ${files.length}: ${f.name}…`;
+    const type = f.type || (/\.m4a$/i.test(f.name) ? 'audio/mp4' : /\.mp3$/i.test(f.name) ? 'audio/mpeg' : /\.aac$/i.test(f.name) ? 'audio/aac' : '');
+    try { await api('/music', { method: 'POST', body: f, headers: { 'content-type': type, 'x-slot': $('#mSlot').value, 'x-name': encodeURIComponent(f.name) } }); }
+    catch (err) { toast(f.name + ': ' + err.message); }
+  }
+  $('#mMsg').textContent = ''; loadMusic();
+};
 
 // ---------- sets ----------
 function renderSets() {
