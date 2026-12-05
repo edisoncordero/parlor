@@ -6,6 +6,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import express from 'express';
 import { makeRoute, progressAt, gridSlot, GATE_R } from '../public/kiarace/js/route.js';
+import { BUILTIN_SETS } from './kiarace-sets.js';
 
 const MAX_PLAYERS = 30;
 const LOCKOUT_MS = 3000;
@@ -24,6 +25,12 @@ export function attachKiaRace(app, io, root) {
   const file = path.join(dir, 'kiarace.json');
   let db = { sets: [], history: [] };
   try { db = { ...db, ...JSON.parse(fs.readFileSync(file, 'utf8')) }; } catch { /* first run */ }
+  db.seeded = Array.isArray(db.seeded) ? db.seeded : [];
+  for (const b of BUILTIN_SETS.slice().reverse()) {
+    if (db.seeded.includes(b.id)) continue;
+    db.seeded.push(b.id);
+    if (!db.sets.some(s => s.id === b.id)) db.sets.unshift({ ...b, updated: Date.now() });
+  }
   if (!db.sets.length) db.sets.push(sampleSet());
   let saveT = null;
   const save = () => { clearTimeout(saveT); saveT = setTimeout(() => { try { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(file + '.tmp', JSON.stringify(db, null, 1)); fs.renameSync(file + '.tmp', file); } catch (e) { console.warn('[kiarace] could not save', e.message); } }, 300); };
