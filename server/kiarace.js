@@ -9,7 +9,6 @@ import { makeRoute, progressAt, gridSlot, GATE_R } from '../public/kiarace/js/ro
 import { BUILTIN_SETS } from './kiarace-sets.js';
 
 const MAX_PLAYERS = 30;
-const LOCKOUT_MS = 3000;
 const COUNTDOWN_MS = 5000;
 const RACE_TTL_MS = 1000 * 60 * 60 * 10;
 const CARS = ['golf', 'eclipse', 'rx7', 's2000', 'sti', 'elise', 'sl65', 'z06', 'db9', 'viper'];
@@ -150,7 +149,7 @@ export function attachKiaRace(app, io, root) {
   const nsp = io.of('/kiarace');
   const roomTV = (r) => 'tv:' + r.code, roomAll = (r) => 'all:' + r.code;
 
-  const pubPlayer = (p) => ({ id: p.id, name: p.name, car: p.car, emoji: p.emoji, color: p.color, cp: p.cp, connected: p.connected, finishedAt: p.finishedAt, lockUntil: p.lockUntil, atGate: !!p.q, attempts: p.q ? p.q.attempts : 0 });
+  const pubPlayer = (p) => ({ id: p.id, name: p.name, car: p.car, emoji: p.emoji, color: p.color, cp: p.cp, connected: p.connected, finishedAt: p.finishedAt, lockUntil: p.lockUntil, atGate: !!p.atGate, attempts: p.q ? p.q.attempts : 0 });
   const raceInfo = (r) => ({ code: r.code, title: r.title, setName: r.setName, state: r.state, startAt: r.startAt, endAt: r.endAt, cpCount: r.cpCount, route: r.route, note: r.note, max: MAX_PLAYERS });
   // The route only changes in the lobby (new race or rematch), so once the race is on, lobby updates leave
   // it out: with 30 drivers these go out on every answer and the route is most of their size.
@@ -166,9 +165,16 @@ export function attachKiaRace(app, io, root) {
     if (r.state !== 'lobby') return 'Race already started';
     if (!r.players.size) return 'Nobody has joined yet';
     r.state = 'countdown'; r.startAt = Date.now() + COUNTDOWN_MS; let n = 0;
-    for (const p of r.players.values()) { const g = gridSlot(r.route, n++); Object.assign(p, { x: g.x, z: g.z, yaw: g.yaw, grid: g, prog: 0, cp: 0, q: null, lockUntil: 0, results: [], finishedAt: 0 }); }
+    for (const p of r.players.values()) { const g = gridSlot(r.route, n++); Object.assign(p, { x: g.x, z: g.z, yaw: g.yaw, grid: g, prog: 0, cp: 0, q: null, atGate: false, lockUntil: 0, results: [], finishedAt: 0 }); }
     lobby(r); nsp.to(roomAll(r)).emit('start', { startAt: r.startAt, now: Date.now(), grids: Object.fromEntries([...r.players.values()].map(p => [p.id, p.grid])) });
     event(r, 'Race started. Good luck!', 'go'); return null;
+  }
+  // Where a driver restarts after a wrong answer: on the last gate they cleared, facing on along the route,
+  // or back on their start grid slot before the first checkpoint.
+  function respawnPoint(r, p) {
+    if (!p.cp) { const g = p.grid || gridSlot(r.route, 0); return { x: g.x, z: g.z, yaw: g.yaw, prog: 0 }; }
+    const k = r.route.cps[p.cp - 1], P = r.route.pts; const [x, z] = P[k], [nx, nz] = P[k + 1];
+    return { x, z, yaw: Math.atan2(nx - x, nz - z), prog: k };
   }
   function standings(r) {
     const list = [...r.players.values()];
@@ -230,7 +236,7 @@ export function attachKiaRace(app, io, root) {
     socket.on('tv:rematch', (_m, ack) => {
       const r = race; if (!r || !socket.data.admin) return ok(ack, { error: 'Admin only' });
       r.state = 'lobby'; r.startAt = r.endAt = 0; r.note = ''; r.events = []; r.route = makeRoute(crypto.randomInt(1e9), r.cpCount);
-      for (const p of r.players.values()) { Object.assign(p, { cp: 0, prog: 0, q: null, lockUntil: 0, results: [], finishedAt: 0, order: shuffle(r.pool.map(q => q.id)).slice(0, r.cpCount) }); }
+      for (const p of r.players.values()) { Object.assign(p, { cp: 0, prog: 0, q: null, atGate: false, lockUntil: 0, results: [], finishedAt: 0, order: shuffle(r.pool.map(q => q.id)).slice(0, r.cpCount) }); }
       for (const [id, p] of r.players) if (!p.connected) r.players.delete(id);
       nsp.to(roomAll(r)).emit('rematch', { race: raceInfo(r) }); lobby(r); ok(ack, { ok: true });
     });
@@ -254,7 +260,7 @@ export function attachKiaRace(app, io, root) {
       socket.join(roomAll(r)); socket.join('p:' + r.code + ':' + pid);
       ok(ack, { race: raceInfo(r), me: { ...pubPlayer(p), x: p.x, z: p.z, yaw: p.yaw, grid: p.grid, prog: p.prog }, players: [...r.players.values()].map(pubPlayer), now: Date.now() });
       lobby(r);
-      if (p.q && r.state === 'racing') askQuestion(r, p, socket);
+      if (p.atGate && r.state === 'racing') askQuestion(r, p, socket);
     });
     socket.on('p:update', ({ name, car, emoji, color } = {}) => {
       if (!race || !me || race.state !== 'lobby') return;
@@ -274,25 +280,27 @@ export function attachKiaRace(app, io, root) {
       const [gx, gz] = r.route.pts[r.route.cps[p.cp]];
       if (Math.hypot(p.x - gx, p.z - gz) > GATE_R + 25) return ok(ack, { error: 'Not at the checkpoint yet' });
       p.prog = r.route.cps[p.cp];
-      if (!p.q) event(r, `${p.emoji} ${p.name} reached checkpoint ${p.cp + 1}`);
-      askQuestion(r, p, socket); ok(ack, { ok: true });
+      event(r, p.q ? `${p.emoji} ${p.name} is back at checkpoint ${p.cp + 1} for another try` : `${p.emoji} ${p.name} reached checkpoint ${p.cp + 1}`);
+      p.atGate = true; askQuestion(r, p, socket); ok(ack, { ok: true }); lobby(r);
     });
     socket.on('p:answer', ({ cp, choice } = {}, ack) => {
-      const r = race, p = me; if (!r || !p || !p.q || cp !== p.cp) return ok(ack, { error: 'No open question' });
+      const r = race, p = me; if (!r || !p || !p.q || !p.atGate || cp !== p.cp) return ok(ack, { error: 'No open question' });
       const now = Date.now(); if (now < p.lockUntil - 150) return ok(ack, { error: 'Locked', lockUntil: p.lockUntil });
       const src = r.pool.find(q => q.id === p.q.qid); const picked = p.q.perm[choice | 0];
       if (picked == null) return ok(ack, { error: 'Bad choice' });
       p.q.attempts++;
       if (picked !== src.answer) {
-        p.q.wrong.push(src.choices[picked]); p.lockUntil = now + LOCKOUT_MS;
-        ok(ack, { correct: false, lockUntil: p.lockUntil });
-        if (p.q.attempts === 2) event(r, `${p.emoji} ${p.name} is stuck at checkpoint ${p.cp + 1}`, 'stuck');
-        askQuestion(r, p, socket); lobby(r); return;
+        // wrong: back to the last checkpoint cleared (or the start) to drive in again; same question, reshuffled
+        p.q.wrong.push(src.choices[picked]); p.atGate = false; p.lockUntil = 0;
+        const respawn = respawnPoint(r, p); Object.assign(p, { x: respawn.x, z: respawn.z, yaw: respawn.yaw, sp: 0, prog: respawn.prog });
+        ok(ack, { correct: false, respawn, back: p.cp });
+        event(r, `${p.emoji} ${p.name} missed checkpoint ${p.cp + 1}, back to ${p.cp ? 'checkpoint ' + p.cp : 'the start'}`, 'stuck');
+        lobby(r); return;
       }
       const ms = now - p.q.since; const first = p.q.attempts === 1;
       const boost = first && ms <= 8000 ? 1 : first ? 0.6 : 0.25; const tier = first && ms <= 8000 ? 'PERFECT' : first ? 'CORRECT' : 'CLEARED';
       p.results.push({ cp: p.cp, qid: p.q.qid, attempts: p.q.attempts, wrong: p.q.wrong, ms });
-      p.q = null; p.lockUntil = 0; p.cp++;
+      p.q = null; p.atGate = false; p.lockUntil = 0; p.cp++;
       ok(ack, { correct: true, boost, tier, answer: src.choices[src.answer], explain: src.explain || '', cp: p.cp });
       if (p.cp >= r.cpCount) event(r, `${p.emoji} ${p.name} cleared the last checkpoint. Final sprint!`, 'go');
       else if (tier === 'PERFECT') event(r, `${p.emoji} ${p.name} nailed checkpoint ${p.cp}. Nitro!`, 'good');
@@ -323,7 +331,7 @@ export function attachKiaRace(app, io, root) {
       if (r.state !== 'racing') continue;
       r.touched = now;
       const st = standings(r);
-      const snap = st.map((p, i) => [p.id, Math.round(p.x * 10) / 10, Math.round(p.z * 10) / 10, Math.round(p.yaw * 100) / 100, Math.round(p.sp), p.cp, Math.round(p.prog * 100) / 100, i + 1, p.finishedAt ? 1 : p.q ? 2 : 0]);
+      const snap = st.map((p, i) => [p.id, Math.round(p.x * 10) / 10, Math.round(p.z * 10) / 10, Math.round(p.yaw * 100) / 100, Math.round(p.sp), p.cp, Math.round(p.prog * 100) / 100, i + 1, p.finishedAt ? 1 : p.atGate ? 2 : 0]);
       nsp.to(roomAll(r)).volatile.emit('snap', { t: now, s: snap });
       if (now - r.startAt > 1000 * 60 * 30) finish(r, 'Time limit reached');
     }
@@ -354,7 +362,7 @@ function sampleSet() {
     id: 'sample', name: 'Sample set (replace with your questions)', updated: Date.now(), questions: [
       Q('SAMPLE: What does a green checkpoint arch mean?', ['The gate is open, keep driving', 'Stop for a question', 'You are going the wrong way', 'Pit stop'], 0, 'Green means you answered correctly and the gate is open.', 'How to play'),
       Q('SAMPLE: What do you earn for a fast, first-try correct answer?', ['A full nitro tank', 'Nothing', 'A time penalty', 'A new car'], 0, 'Answer right on the first try within 8 seconds for a full nitro tank.', 'How to play'),
-      Q('SAMPLE: What happens after a wrong answer?', ['A 3-second lockout, then the choices reshuffle', 'You are out of the race', 'You go back to the start', 'Nothing'], 0, 'You can try again after 3 seconds. The choices move around so you have to read them again.', 'How to play'),
+      Q('SAMPLE: What happens after a wrong answer?', ['You go back to your last checkpoint and drive in again', 'You are out of the race', 'You lose your nitro', 'Nothing'], 0, 'Drive back to the gate for another try at the same question. The choices move around, so read them again.', 'How to play'),
       Q('SAMPLE: Which button fires your nitro?', ['NOS', 'BRAKE', 'RESET', 'There is no nitro'], 0, '', 'How to play'),
       Q('SAMPLE: Where do you see your position in the race?', ['Top of your phone screen and on the TV map', 'Only at the end', 'Nowhere', 'In an email'], 0, '', 'How to play'),
       Q('SAMPLE: Lost your way? What helps?', ['The arrow above your car and the minimap', 'Honking', 'Driving backwards', 'Closing the app'], 0, 'Follow the arrow, or press RESET to go back to the route.', 'How to play'),

@@ -54,6 +54,15 @@ html,body{overflow:hidden;touch-action:none;user-select:none;-webkit-user-select
 #big{position:absolute;left:0;right:0;top:32%;text-align:center;font-size:clamp(48px,16vw,120px);font-weight:900;font-style:italic;opacity:0;transition:opacity .2s}
 #toast{position:absolute;left:0;right:0;top:20%;text-align:center;font-size:clamp(18px,5vw,30px);font-weight:900;font-style:italic;opacity:0;transition:opacity .25s,transform .25s;transform:scale(.9)}
 #toast.on{opacity:1;transform:scale(1)}
+#turn{position:absolute;left:50%;top:calc(48px + env(safe-area-inset-top));transform:translateX(-50%);display:flex;align-items:center;gap:10px;padding:6px 16px 6px 10px;border-radius:12px;background:rgba(5,6,10,.72);border:2px solid rgba(25,230,255,.7);box-shadow:0 0 18px rgba(25,230,255,.45);color:#19e6ff;font-weight:900;font-style:italic;font-size:20px;letter-spacing:.06em;white-space:nowrap;text-shadow:0 0 10px rgba(25,230,255,.8)}
+#turn svg{width:30px;height:30px;transition:transform .25s;filter:drop-shadow(0 0 6px #19e6ff)}
+#turn span{color:#fff}
+#turn.now{border-color:#b6ff2e;color:#b6ff2e;box-shadow:0 0 24px rgba(182,255,46,.6);animation:turnPulse .5s infinite alternate}
+#turn.bad{border-color:#ff3b4e;color:#ff3b4e;box-shadow:0 0 24px rgba(255,59,78,.6);animation:turnPulse .4s infinite alternate}
+@keyframes turnPulse{to{transform:translateX(-50%) scale(1.08)}}
+#flash{position:fixed;inset:0;pointer-events:none;background:radial-gradient(transparent 40%,rgba(255,59,78,.55));opacity:0}
+#flash.on{animation:flash 1s ease-out}
+@keyframes flash{0%{opacity:1}100%{opacity:0}}
 #hint{position:absolute;left:0;right:0;bottom:calc(185px + env(safe-area-inset-bottom));text-align:center;font-family:var(--f-body);font-weight:700;font-size:15px;color:var(--amber);text-shadow:0 1px 4px #000}
 /* touch */
 #touch{position:fixed;inset:0;pointer-events:none}
@@ -122,9 +131,11 @@ html,body{overflow:hidden;touch-action:none;user-select:none;-webkit-user-select
   </div>
 </section>
 
+<div id="flash"></div>
 <div id="hud" hidden>
   <div id="pos" class="neon">–<small>/–</small></div>
   <div id="cpTxt" class="panel">CHECKPOINT 1 / 6</div>
+  <div id="turn" hidden><svg id="turnArrow" viewBox="0 0 40 40" aria-hidden="true"><path d="M20 3 L35 20 H26 V37 H14 V20 H5 Z" fill="currentColor"/></svg><span id="turnTxt"></span></div>
   <div id="timer">0:00.0</div>
   <canvas id="mini" width="240" height="240"></canvas>
   <div id="speedo"><div id="spd">0</div><small>KM/H</small><div id="nos"><i></i></div></div>

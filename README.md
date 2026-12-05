@@ -74,7 +74,7 @@ Every room, clue, exit, puzzle and scripted scare is data in `public/shared/esca
 
 ## Kia Quiz Race
 
-A multiplayer street race for sales training, built on the Redline Heat driving engine. Up to 30 drivers race on their phones. At every checkpoint they stop and answer a quiz question. A wrong answer gives a 3-second lockout and the choices reshuffle. A fast, first-try correct answer fills the nitro tank. The TV shows the QR code, then a live neon map with every driver's emoji, a leaderboard and an event ticker. After the race it shows a podium and the questions people missed most.
+A multiplayer street race for sales training, built on the Redline Heat driving engine. Up to 30 drivers race on their phones. At every checkpoint they stop and answer a quiz question. A wrong answer sends the driver back to their last checkpoint (or the start) to drive in again and retry the same question, with the choices reshuffled. A fast, first-try correct answer fills the nitro tank. The TV shows the QR code, then a live neon map with every driver's emoji, a leaderboard and an event ticker. After the race it shows a podium and the questions people missed most.
 
 - **Admin:** `/kiarace/admin.html`. Sign in with the `KIA_ADMIN_PASSCODE` environment variable. If it is not set, the server prints a one-time passcode in its log when it starts. From there you can:
   - edit question sets (one at a time, or bulk paste from a spreadsheet)

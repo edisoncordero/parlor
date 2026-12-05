@@ -204,13 +204,25 @@ class Game {
     if (!this.world || !route) { this.route = route; return; }
     this.route = route; const G = this.routeObj; while (G.children.length) G.remove(G.children[0]); this.gates = [];
     // glowing chevrons painted down the middle of the route
-    const chevTex = (() => { const c = document.createElement('canvas'); c.width = 64; c.height = 64; const x = c.getContext('2d'); x.strokeStyle = '#fff'; x.lineWidth = 10; x.lineCap = 'round'; x.beginPath(); x.moveTo(10, 46); x.lineTo(32, 20); x.lineTo(54, 46); x.stroke(); const t = new THREE.CanvasTexture(c); return t; })();
-    const chevMat = new THREE.MeshBasicMaterial({ map: chevTex, color: 0x19e6ff, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+    const chevTex = (() => { const c = document.createElement('canvas'); c.width = 64; c.height = 64; const x = c.getContext('2d'); x.strokeStyle = '#fff'; x.lineWidth = 12; x.lineCap = 'round'; x.lineJoin = 'round'; x.beginPath(); x.moveTo(8, 50); x.lineTo(32, 18); x.lineTo(56, 50); x.stroke(); const t = new THREE.CanvasTexture(c); return t; })();
+    const chevMat = new THREE.MeshBasicMaterial({ map: chevTex, color: 0x5ff3ff, transparent: true, opacity: 0.85, toneMapped: false, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
     const pts = route.pts; let n = 0; const spots = [];
-    for (let k = 0; k < pts.length - 1; k++) { const [ax, az] = pts[k], [bx, bz] = pts[k + 1]; const L = Math.hypot(bx - ax, bz - az); for (let d = 18; d < L - 12; d += 14) spots.push([ax + (bx - ax) * d / L, az + (bz - az) * d / L, Math.atan2(bx - ax, bz - az), k]); }
-    const chev = new THREE.InstancedMesh(new THREE.PlaneGeometry(3.2, 3.2), chevMat, spots.length); const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
-    for (const [x, z, yaw] of spots) { e.set(-Math.PI / 2, 0, yaw + Math.PI, 'YXZ'); q.setFromEuler(e); m4.compose(new THREE.Vector3(x, 0.06, z), q, new THREE.Vector3(1, 1, 1)); chev.setMatrixAt(n++, m4); }
+    for (let k = 0; k < pts.length - 1; k++) { const [ax, az] = pts[k], [bx, bz] = pts[k + 1]; const L = Math.hypot(bx - ax, bz - az); for (let d = 14; d < L - 10; d += 10) spots.push([ax + (bx - ax) * d / L, az + (bz - az) * d / L, Math.atan2(bx - ax, bz - az), k]); }
+    const chev = new THREE.InstancedMesh(new THREE.PlaneGeometry(4.4, 4.4), chevMat, spots.length); const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
+    for (const [x, z, yaw] of spots) { e.set(-Math.PI / 2, 0, yaw + Math.PI, 'YXZ'); q.setFromEuler(e); m4.compose(new THREE.Vector3(x, 0.08, z), q, new THREE.Vector3(1, 1, 1)); chev.setMatrixAt(n++, m4); }
     chev.renderOrder = 2; G.add(chev); this.chevSpots = spots; this.chev = chev;
+    // big glowing turn signs on the far side of every corner, facing the driver coming in
+    const signTex = (() => { const c = document.createElement('canvas'); c.width = 256; c.height = 128; const x = c.getContext('2d'); x.fillStyle = 'rgba(5,6,10,.75)'; x.fillRect(0, 0, 256, 128); x.strokeStyle = '#19e6ff'; x.lineWidth = 6; x.strokeRect(3, 3, 250, 122); x.fillStyle = '#fff'; x.shadowColor = '#19e6ff'; x.shadowBlur = 18; for (const o of [0, 70, 140]) { x.beginPath(); x.moveTo(40 + o, 24); x.lineTo(86 + o, 64); x.lineTo(40 + o, 104); x.lineTo(62 + o, 104); x.lineTo(108 + o, 64); x.lineTo(62 + o, 24); x.closePath(); x.fill(); } const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
+    const signMat = new THREE.MeshBasicMaterial({ map: signTex, side: THREE.DoubleSide, fog: false, toneMapped: false, transparent: true });
+    for (let j = 1; j < pts.length - 1; j++) {
+      const [ax, az] = pts[j - 1], [bx, bz] = pts[j], [cx, cz] = pts[j + 1];
+      const d1x = Math.sign(bx - ax), d1z = Math.sign(bz - az), d2x = Math.sign(cx - bx), d2z = Math.sign(cz - bz);
+      const cross = d1x * d2z - d1z * d2x; if (!cross) continue; // straight on
+      const sign = new THREE.Mesh(new THREE.PlaneGeometry(9, 4.5), signMat);
+      sign.position.set(bx + d1x * 13, 5.5, bz + d1z * 13); sign.rotation.y = Math.atan2(-d1x, -d1z);
+      if (cross < 0) sign.scale.x = -1; // texture points right; mirror it for a left turn
+      G.add(sign);
+    }
     // gates: checkpoints are arches across the intersection, the finish is a gold arch
     route.cps.forEach((ni, i) => {
       const [x, z] = pts[ni]; const [px, pz] = pts[ni - 1]; const yaw = Math.atan2(x - px, z - pz); const fin = i === route.cps.length - 1;
@@ -245,7 +257,7 @@ class Game {
   makeArrow() {
     const s = new THREE.Shape(); s.moveTo(0, 1.4); s.lineTo(1, 0); s.lineTo(0.38, 0); s.lineTo(0.38, -1); s.lineTo(-0.38, -1); s.lineTo(-0.38, 0); s.lineTo(-1, 0); s.closePath();
     const m = new THREE.Mesh(new THREE.ShapeGeometry(s), new THREE.MeshBasicMaterial({ color: 0x19e6ff, transparent: true, opacity: 0.9, depthTest: false, fog: false, side: THREE.DoubleSide }));
-    m.geometry.rotateX(-Math.PI / 2); m.geometry.scale(0.9, 1, 0.9); m.renderOrder = 10; return m;
+    m.geometry.rotateX(-Math.PI / 2); m.geometry.scale(1.4, 1, 1.4); m.renderOrder = 10; return m;
   }
 
   // ----- ghosts -----
@@ -365,7 +377,7 @@ class Game {
     this.question = q; this.atGate = true; const box = $('#qChoices');
     $('#qCp').textContent = `CHECKPOINT ${q.cp + 1} / ${q.of}`; $('#qCat').textContent = q.cat || ''; $('#qText').textContent = q.text;
     box.innerHTML = q.choices.map((c, i) => `<button type="button" data-i="${i}"><i>${'ABCDEF'[i]}</i><span>${esc(c)}</span></button>`).join('');
-    $('#qMsg').textContent = q.attempts ? 'Not quite. Read the choices again, they moved.' : '';
+    $('#qMsg').textContent = q.attempts ? `Try #${q.attempts + 1}. Same question, the choices moved.` : '';
     box.onclick = (e) => { const b = e.target.closest('button'); if (!b || b.disabled) return; this.answer(+b.dataset.i, b); };
     $('#quiz').hidden = false; this.lockBar(q.lockUntil);
   }
@@ -378,7 +390,12 @@ class Game {
     const q = this.question; if (!q) return; document.querySelectorAll('#qChoices button').forEach(b => b.disabled = true);
     this.socket.emit('p:answer', { cp: q.cp, choice: i }, (a) => {
       if (!a || a.error) { if (a && a.lockUntil) this.lockBar(a.lockUntil); else document.querySelectorAll('#qChoices button').forEach(b => b.disabled = false); return; }
-      if (!a.correct) { btn.classList.add('bad'); this.buzz([60, 40, 60]); if (this.audio.ready) this.audio.tone('square', 220, 140, 0.15, 0.25); return; } // the server sends the reshuffled question next
+      if (!a.correct) {
+        btn.classList.add('bad'); this.buzz([60, 40, 60, 40, 120]); if (this.audio.ready) this.audio.tone('square', 220, 140, 0.15, 0.25);
+        const where = a.back ? 'checkpoint ' + a.back : 'the start';
+        $('#qMsg').innerHTML = `<span style="color:var(--red)">Wrong.</span> Back to ${where}. Drive back in for another try.`;
+        setTimeout(() => this.respawn(a.respawn, where), 1500); return;
+      }
       btn.classList.add('good'); this.buzz(40); if (this.audio.ready) this.audio.uiOk();
       $('#qMsg').innerHTML = a.explain ? `<span style="color:var(--lime)">Correct.</span> ${esc(a.explain)}` : '<span style="color:var(--lime)">Correct!</span>';
       this.cp = a.cp; this.updateGates();
@@ -391,6 +408,12 @@ class Game {
     });
   }
   closeQuiz() { $('#quiz').hidden = true; this.question = null; }
+  respawn(r, where) {
+    this.closeQuiz(); this.atGate = false; if (!r || !this.car) return;
+    this.car.reset(r.x, r.z, r.yaw); this.car.vF = 0; this.prog = r.prog; this.camSnap = true; this.sendPos(true);
+    const f = $('#flash'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on');
+    this.toast('BACK TO ' + where.toUpperCase(), '#ff3b4e');
+  }
   buzz(p) { try { navigator.vibrate && navigator.vibrate(p); } catch { } }
   toast(text, col = '#fff') { const t = $('#toast'); t.textContent = text; t.style.color = '#fff'; t.style.textShadow = `0 0 8px ${col},0 0 22px ${col}`; t.classList.add('on'); clearTimeout(this.toastT); this.toastT = setTimeout(() => t.classList.remove('on'), 1600); }
 
@@ -413,8 +436,18 @@ class Game {
     if (!this.car) { this.r.render(this.scene, this.cam); return; }
     const c = this.car, st = this.race ? this.race.state : 'lobby'; const sNow = this.serverNow();
     const canDrive = this.state === 'drive' && st === 'racing' && !this.atGate && !this.finished;
-    c.input = canDrive ? this.readInput() : { thr: 0, brk: 1, steer: 0, hb: 0, nos: 0 };
-    if (this.atGate || this.finished) { c.vx *= Math.exp(-dtR * 5); c.vz *= Math.exp(-dtR * 5); }
+    // Holding the car (waiting, countdown, at a gate, finished) used to press the brake, and the brake at a
+    // standstill is reverse, so the car crept backwards. Now it only brakes while still rolling forward, then parks.
+    if (canDrive) {
+      const inp = this.readInput();
+      // braking to a stop, then reversing only if the brake is still held half a second later
+      if (inp.brk && inp.thr <= 0 && c.vF <= 0.6) { this.revT = (this.revT || 0) + dtR; if (this.revT < 0.5) inp.brk = 0; } else this.revT = 0;
+      c.input = inp;
+    } else {
+      c.input = { thr: 0, brk: c.vF > 0.6 ? 1 : 0, steer: 0, hb: 0, nos: 0 };
+      const k = Math.exp(-dtR * (this.atGate || this.finished ? 5 : 8)); c.vx *= k; c.vz *= k; c.w *= k;
+      if (c.speed < 1) { c.vx = c.vz = c.w = 0; }
+    }
     const h = 1 / 120; let acc = dtR; while (acc > 1e-6) { const d = Math.min(h, acc); c.update(d, this.world); collideStatic(c, this.world, (v, imp) => this.onHit(imp)); acc -= d; }
     c.sync(dtR, 1);
     this.world.updateLOD(dtR, c.x, c.z, isTouch ? 'med' : 'high');
@@ -459,11 +492,33 @@ class Game {
     const [gx, gz] = R.pts[maxPt]; const gd = Math.hypot(c.x - gx, c.z - gz);
     $('#hint').textContent = this.atGate ? '' : gd < 120 ? (this.cp >= n ? 'Finish line ahead!' : 'Checkpoint ahead: get ready to answer') : '';
     this.minimap();
-    // guide arrow: points at the next corner of the route (never past the next gate)
-    const tgt = Math.min(Math.floor(this.prog) + 1, maxPt); const [tx, tz] = R.pts[tgt];
+    // guide arrow: points at the next corner, and swings to the road after it as you reach the corner
+    let tgt = Math.min(Math.floor(this.prog) + 1, maxPt);
+    if (tgt < maxPt && Math.hypot(c.x - R.pts[tgt][0], c.z - R.pts[tgt][1]) < 28) tgt++;
+    const [tx, tz] = R.pts[tgt];
+    this.turnHud(maxPt, n);
     const a = this.arrow; a.visible = !this.atGate && !this.finished; a.position.set(c.x, 3.4 + Math.sin(this.t * 4) * 0.12, c.z); a.rotation.y = Math.atan2(tx - c.x, tz - c.z);
     a.material.color.setHex(this.cp >= n ? 0xffc23a : 0x19e6ff);
     if (this.chev) this.chev.material.opacity = 0.4 + 0.25 * Math.sin(this.t * 3);
+  }
+  // NFS-style call-out under the checkpoint counter: next turn and distance, or the gate straight ahead, or wrong way
+  turnHud(maxPt, n) {
+    const el = $('#turn'), R = this.route, P = R.pts, c = this.car;
+    if (this.atGate || this.finished) { el.hidden = true; return; }
+    const k = Math.min(Math.floor(this.prog), P.length - 2);
+    const dir = (i) => [Math.sign(P[i + 1][0] - P[i][0]), Math.sign(P[i + 1][1] - P[i][1])];
+    // wrong way: moving against the route
+    const [rx, rz] = dir(k); const along = c.vx * rx + c.vz * rz;
+    let cls = '', rot = 0, txt;
+    let dist = Math.hypot(P[k + 1][0] - c.x, P[k + 1][1] - c.z), j = k + 1;
+    for (; j < maxPt; j++) { const [ax, az] = dir(j - 1), [bx, bz] = dir(j); const cross = ax * bz - az * bx; if (cross) { rot = cross > 0 ? 90 : -90; break; } dist += Math.hypot(P[j + 1][0] - P[j][0], P[j + 1][1] - P[j][1]); }
+    if (along < -3 && c.speed > 3) { cls = 'bad'; rot = 180; txt = 'WRONG WAY'; }
+    else if (rot) txt = `TURN ${rot > 0 ? 'RIGHT' : 'LEFT'} · ${Math.round(dist)} m`;
+    else txt = `${this.cp >= n ? 'FINISH' : 'CHECKPOINT ' + (this.cp + 1)} · ${Math.round(dist)} m`;
+    if (!cls && rot && dist < 45) cls = 'now';
+    el.hidden = false; el.className = cls;
+    if (el.dataset.t !== txt) { el.dataset.t = txt; $('#turnTxt').textContent = txt; }
+    $('#turnArrow').style.transform = `rotate(${rot}deg)`;
   }
   sendPos(force) { const c = this.car; this.posT = 0.1; this.socket.volatile.emit('p:pos', [Math.round(c.x * 10) / 10, Math.round(c.z * 10) / 10, Math.round(c.yaw * 100) / 100, Math.round(c.speed)]); if (force) this.socket.emit('p:pos', [c.x, c.z, c.yaw, c.speed]); }
   onHit(imp) { if (imp > 4) { this.buzz(Math.min(80, imp * 4)); if (this.audio.ready) this.audio.crash(Math.min(1, imp / 25)); const c = this.car; for (let i = 0; i < Math.min(30, imp * 2); i++) this.sparks.emit(c.x, 0.6, c.z, (Math.random() - 0.5) * 12, Math.random() * 6, (Math.random() - 0.5) * 12, 0.3 + Math.random() * 0.4, 0.16, 0.04, 1, 1, 0.75, 0.3, 1.2, 16); } }
@@ -484,7 +539,7 @@ class Game {
     const fx = Math.sin(this.camYaw), fz = Math.cos(this.camYaw), sp = c.speed;
     const tgt = new THREE.Vector3(c.x - fx * (7.2 + sp * 0.02), 2.5, c.z - fz * (7.2 + sp * 0.02)); const look = new THREE.Vector3(c.x + fx * 4, 1.4, c.z + fz * 4);
     for (let k = 1; k <= 6; k++) { const t = k / 6; const x = look.x + (tgt.x - look.x) * t, z = look.z + (tgt.z - look.z) * t; if (this.world.solidAt(x, z, 0.3)) { const tb = (k - 1) / 6; tgt.x = look.x + (tgt.x - look.x) * tb; tgt.z = look.z + (tgt.z - look.z) * tb; break; } }
-    cam.position.lerp(tgt, 1 - Math.exp(-dt * 14));
+    if (this.camSnap) { this.camSnap = false; this.camYaw = c.yaw; cam.position.copy(tgt); } else cam.position.lerp(tgt, 1 - Math.exp(-dt * 14));
     let fov = 60 + Math.min(26, sp * 0.24) + (c.nitroOn ? 7 : 0);
     if (cam.aspect < 1.45) { const hf = 2 * Math.atan(Math.tan(fov * Math.PI / 360) * 1.45); fov = Math.min(96, 2 * Math.atan(Math.tan(hf / 2) / cam.aspect) * 180 / Math.PI); }
     cam.lookAt(look); cam.fov += (fov - cam.fov) * Math.min(1, dt * 4); cam.updateProjectionMatrix();
