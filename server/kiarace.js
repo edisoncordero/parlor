@@ -21,7 +21,13 @@ const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) {
 
 export function attachKiaRace(app, io, root) {
   // ---------- storage ----------
-  const dir = process.env.KIA_DATA_DIR || path.join(root, 'data');
+  // Where questions, results and uploaded songs live. On Render, a persistent disk mounted at /var/data is
+  // picked up on its own; without one the app's own folder is used, which the host wipes on every deploy.
+  const RENDER_DISK = '/var/data';
+  const isMount = (p) => { try { return fs.statSync(p).dev !== fs.statSync(path.dirname(p)).dev; } catch { return false; } };
+  const dir = process.env.KIA_DATA_DIR || (isMount(RENDER_DISK) ? path.join(RENDER_DISK, 'kiarace') : path.join(root, 'data'));
+  const persistent = !!process.env.KIA_DATA_DIR || dir.startsWith(RENDER_DISK + '/') || !process.env.RENDER;
+  console.log(`[kiarace] data in ${dir}${persistent ? '' : ' (TEMPORARY: add a Render disk at /var/data to keep songs, questions and results)'}`);
   const file = path.join(dir, 'kiarace.json');
   let db = { sets: [], history: [] };
   try { db = { ...db, ...JSON.parse(fs.readFileSync(file, 'utf8')) }; } catch { /* first run */ }
@@ -58,6 +64,7 @@ export function attachKiaRace(app, io, root) {
     res.json({ token: t });
   });
   api.get('/me', needAdmin, (_req, res) => res.json({ ok: true }));
+  api.get('/storage', needAdmin, (_req, res) => res.json({ persistent, onRender: !!process.env.RENDER }));
 
   // question sets
   api.get('/sets', needAdmin, (_req, res) => res.json(db.sets));
