@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { Server } from 'socket.io';
 import QRCode from 'qrcode';
 import { GAMES } from '../public/shared/registry.js';
+import { attachKiaRace } from './kiarace.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(__dirname, '..');
@@ -16,7 +17,8 @@ const ROOM_TTL_MS = 1000 * 60 * 60 * 8; // idle rooms are swept after 8h
 
 const app = express();
 app.disable('x-powered-by');
-app.use(express.json({ limit: '32kb' }));
+const json32 = express.json({ limit: '32kb' });
+app.use((req, res, next) => req.path.startsWith('/api/kiarace') ? next() : json32(req, res, next)); // the race admin API parses its own (bigger) bodies
 app.use('/vendor/three', express.static(path.join(ROOT, 'node_modules/three'), { maxAge: '7d' }));
 app.use('/vendor/cannon-es', express.static(path.join(ROOT, 'node_modules/cannon-es/dist'), { maxAge: '7d' }));
 // Code and pages are always revalidated so players get updates immediately; media can be cached.
@@ -110,6 +112,7 @@ app.get('/healthz',(_req, res) => res.json({ ok: true, rooms: rooms.size }));
 
 const server = http.createServer(app);
 const io = new Server(server, { cors: { origin: false }, pingInterval: 10000, pingTimeout: 20000 });
+attachKiaRace(app, io, ROOT);
 
 function publicRoom(room) {
   return {

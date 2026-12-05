@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kia Quiz Race · Admin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="race.css">
+<style>
+body{min-height:100%}
+main{max-width:1100px;margin:0 auto;padding:24px 18px 60px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+h1{margin:0;font-size:28px} h2{font-size:16px;margin:0 0 12px;color:var(--cyan)}
+nav{display:flex;gap:6px;flex-wrap:wrap}
+nav button{background:none;border:1px solid var(--line);border-radius:999px;padding:6px 14px;cursor:pointer;font-weight:700}
+nav button.on{border-color:var(--pink);background:rgba(255,43,214,.18)}
+.panel{padding:16px;margin-bottom:16px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+.row > div{display:grid;gap:4px}
+label{font-size:12px;color:var(--dim);text-transform:uppercase;letter-spacing:.14em}
+table{width:100%;border-collapse:collapse}
+td,th{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-size:12px;color:var(--dim);text-transform:uppercase;letter-spacing:.1em}
+.q-choices{font-size:14px;color:var(--dim)} .q-choices b{color:var(--lime);font-weight:700}
+.sm{padding:5px 10px;font-size:13px;border-radius:6px;border:1px solid var(--line);background:rgba(255,255,255,.06);cursor:pointer;color:var(--chalk);text-decoration:none;display:inline-block;font-family:inherit}
+.sm:disabled{opacity:.4;cursor:default}
+.sm.red{border-color:rgba(255,59,78,.5);color:#ff8a95}
+textarea{width:100%;min-height:150px;font-family:ui-monospace,Menlo,monospace;font-size:13px}
+#qForm .ch{display:grid;grid-template-columns:auto 1fr;gap:8px;align-items:center;margin-bottom:6px}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#111;border:1px solid var(--line);padding:10px 16px;border-radius:8px;opacity:0;transition:opacity .2s;pointer-events:none}
+#toast.on{opacity:1}
+.muted{color:var(--dim)}
+code{background:rgba(255,255,255,.08);padding:1px 5px;border-radius:4px}
+.bar{height:8px;border-radius:4px;background:rgba(255,255,255,.1);overflow:hidden;width:110px}
+.bar i{display:block;height:100%;background:var(--lime)}
+</style>
+</head>
+<body class="bgcity">
+<main>
+  <header>
+    <h1 class="disp neon slant">Kia Quiz Race · Admin</h1>
+    <nav id="nav" hidden><button data-t="race" class="on">Run a race</button><button data-t="sets">Question sets</button><button data-t="music">Music</button><button data-t="hist">Results</button><button data-t="data">Backup</button><button id="out">Sign out</button></nav>
+  </header>
+
+  <section id="login" class="panel" hidden>
+    <h2 class="disp">Sign in</h2>
+    <div class="row"><div><label for="pass">Admin passcode</label><input id="pass" type="password" autocomplete="current-password"></div><button class="btn" id="goLogin">Sign in</button></div>
+    <p class="muted">The passcode is the server's <code>KIA_ADMIN_PASSCODE</code> setting. If it is not set, the server prints a one-time passcode in its log when it starts.</p>
+  </section>
+
+  <section data-tab="race" hidden>
+    <div class="panel">
+      <h2 class="disp">New race</h2>
+      <div class="row">
+        <div><label for="rSet">Question set</label><select id="rSet"></select></div>
+        <div><label for="rCps">Checkpoints</label><input id="rCps" type="number" min="1" max="15" value="6" style="width:90px"></div>
+        <div style="flex:1;min-width:200px"><label for="rTitle">Title on the TV (optional)</label><input id="rTitle" maxlength="60" placeholder="e.g. Q3 Delivery Masters Cup"></div>
+        <button class="btn" id="rGo">Create race &amp; open TV</button>
+      </div>
+      <p class="muted">Each driver gets that many questions drawn at random from the set, in their own order, so neighbours can't copy. Open the TV link on the screen everyone can see. Once everyone is in, press <b>▶ Start race</b> under Live races below (driver counts update live), or the Start button on the TV, which appears because this browser is signed in. To use a different computer for the TV, sign in to this page on that computer first.</p>
+    </div>
+    <div class="panel"><h2 class="disp">Live races</h2><table id="races"></table></div>
+  </section>
+
+  <section data-tab="sets" hidden>
+    <div class="panel">
+      <div class="row" style="justify-content:space-between"><h2 class="disp" style="margin:0">Question sets</h2><button class="btn alt" id="newSet">New set</button></div>
+      <table id="sets" style="margin-top:10px"></table>
+    </div>
+    <div class="panel" id="editor" hidden>
+      <div class="row"><div style="flex:1"><label for="sName">Set name</label><input id="sName" maxlength="60"></div><button class="btn" id="sSave">Save set</button><button class="sm red" id="sDel">Delete set</button></div>
+      <h2 class="disp" style="margin-top:18px">Questions (<span id="qCount">0</span>)</h2>
+      <table id="qList"></table>
+      <div class="panel" style="background:rgba(255,255,255,.03);margin-top:14px" id="qForm">
+        <h2 class="disp" id="qFormTitle">Add a question</h2>
+        <div style="display:grid;gap:10px">
+          <div><label for="fQ">Question</label><textarea id="fQ" style="min-height:70px;font-family:inherit;font-size:16px"></textarea></div>
+          <div><label>Choices · tick the correct one</label><div id="fCh"></div><button class="sm" id="fAddCh" type="button">+ choice</button></div>
+          <div class="row"><div style="flex:1"><label for="fEx">Explanation shown after a correct answer (optional)</label><input id="fEx" maxlength="500"></div><div><label for="fCat">Category (optional)</label><input id="fCat" maxlength="40"></div></div>
+          <div class="row"><button class="btn alt" id="fSave" type="button">Add question</button><button class="sm" id="fCancel" type="button" hidden>Cancel edit</button></div>
+        </div>
+      </div>
+      <div class="panel" style="background:rgba(255,255,255,.03)">
+        <h2 class="disp">Bulk add</h2>
+        <p class="muted" style="margin-top:0">Paste one question per line, separated by tabs (straight from a spreadsheet) or by <code>|</code>:<br>
+        <code>Question | Choice A | Choice B | Choice C | Choice D | Correct (A–F or 1–6) | Explanation | Category</code><br>
+        Between 2 and 6 choices. Explanation and category are optional. A header row is skipped. JSON in the same shape as an export also works.</p>
+        <textarea id="bulk" placeholder="What is our delivery promise? | Same day | Next week | Whenever | Never | A | We hand over the same day the deal is signed. | Delivery"></textarea>
+        <div class="row" style="margin-top:8px"><button class="btn alt" id="bulkGo" type="button">Add to this set</button><span class="muted" id="bulkMsg"></span></div>
+      </div>
+    </div>
+  </section>
+
+  <section data-tab="music" hidden>
+    <div class="panel">
+      <h2 class="disp">Music</h2>
+      <p class="muted" style="margin-top:0"><b>Waiting screen</b> songs play on the TV lobby, on phones while drivers wait, and on the results. <b>Race</b> songs play from the countdown to the finish. Tracks play in this order and loop. Phones have a ♪ button to mute, and the TV has one along the bottom of the screen. If the TV says “Click to start the music”, click it once: browsers only play sound after a click.</p>
+      <div class="row">
+        <div><label for="mSlot">Play during</label><select id="mSlot"><option value="lobby">Waiting screen</option><option value="race">Race</option><option value="both">Both</option></select></div>
+        <label class="btn alt" style="cursor:pointer">Upload songs<input type="file" id="mFile" accept="audio/*,.m4a,.mp3,.aac" multiple hidden></label>
+        <span class="muted" id="mMsg"></span>
+      </div>
+      <table id="music" style="margin-top:12px"></table>
+      <p class="muted">Songs are stored on this server only, never in the code repository, and aren't part of Backup. Play music you have the rights to play at your event. On hosts that wipe their disk on restart (Render's free plan), upload them again after a redeploy or set <code>KIA_DATA_DIR</code> to a persistent disk.</p>
+    </div>
+  </section>
+
+  <section data-tab="hist" hidden>
+    <div class="panel"><h2 class="disp">Past races</h2><table id="hist"></table></div>
+    <div class="panel" id="histOne" hidden></div>
+  </section>
+
+  <section data-tab="data" hidden>
+    <div class="panel">
+      <h2 class="disp">Backup &amp; restore</h2>
+      <p class="muted">Question sets and results are saved on the server. On hosts that wipe their disk when they restart (Render's free plan does), download a backup after you change questions and restore it after a redeploy, or set <code>KIA_DATA_DIR</code> to a persistent disk.</p>
+      <div class="row"><button class="btn alt" id="exp">Download backup</button><label class="btn ghost" style="cursor:pointer">Restore backup<input type="file" id="imp" accept="application/json" hidden></label></div>
+    </div>
+  </section>
+</main>
+<div id="toast"></div>
+<script type="module" src="js/admin.js"></script>
+</body></html>
