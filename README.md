@@ -12,6 +12,29 @@ A multiplayer party-game website. Pick a game, tap **Play with friends**, and se
 | **Four in a Row**, **Tic Tac Toe** | 2 / vs Computer | The computer opponent uses minimax search. |
 | **Hangman** | 1–12 | Either the team guesses a random word together, or players take turns picking words for each other. |
 
+## 🎅 Talk to Santa (`/santa`)
+
+A live "video call" with a realistic Santa in his North Pole workshop, made for one very lucky kid.
+
+1. **A grown-up fills in the card**: the child's name, their age, and *things Santa "just knows"* (pet's name, a recent win, a sibling, what they've been wishing for). This is saved on the device only.
+2. **Ring the North Pole.** Sleigh bells play and Santa picks up: *"Ho ho ho! Well, hello there, Lily!"*
+3. **The child just talks.** Santa listens, answers in a warm Santa voice, laughs his *ho ho ho*, uses their name and brings up the secret details as if the elves told him.
+4. When they say goodbye, Santa signs off and the child gets a printable **Nice List certificate** with their name.
+
+How it works:
+
+| Piece | What it does |
+|---|---|
+| ElevenLabs Conversational AI agent *Santa's Workshop — Talk to Santa* | Listens (speech-to-text with turn detection), thinks (Claude Haiku with a kid-safe Santa persona plus content guardrails) and speaks with the "Mr. Claus – The Classic Jolly Santa" voice. The child's name, age, Santa's secret notes, today's date and the days until Christmas are passed in as dynamic variables. |
+| `public/santa/media/{idle,talk,laugh}.mp4` | Three Higgsfield (Seedance 2.5) clips of the same locked-off shot, all starting and ending on the same frame, so they crossfade seamlessly. |
+| `public/santa/santa.js` | Switches Santa's face live: *talk* while his voice is actually sounding (it follows the output volume, so he stops moving his mouth in pauses), *laugh* when his reply contains "ho ho", and *idle* while he listens. It also handles the snow, sleigh bells, an optional selfie picture-in-picture, subtitles and the certificate. |
+| `GET /api/santa/session` | Without config, it returns the public agent id. With `ELEVENLABS_API_KEY` set, it returns a short-lived WebRTC token (or signed URL), so you can switch on **authentication** for the agent in ElevenLabs and nobody else can use it. |
+| `public/santa/vendor/elevenlabs-client.js` | The `@elevenlabs/client` SDK bundled for the browser with esbuild. |
+
+Environment variables (optional): `ELEVENLABS_API_KEY` and `SANTA_AGENT_ID` (defaults to the agent above).
+
+Tips for the big moment: use Chrome, Edge or Safari on a laptop or tablet hooked up to a TV, turn the volume up, and pick a quiet room. Do a test call yourself first. Santa's behavior is tuned in the ElevenLabs agent (prompt, voice, turn-taking), so you can change it there without redeploying.
+
 ## Run locally
 
 ```bash

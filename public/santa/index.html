@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Talk to Santa — Live from the North Pole</title>
+  <meta name="description" content="A magical live video call with Santa Claus in his workshop at the North Pole.">
+  <meta name="theme-color" content="#120806">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ctext x='32' y='50' font-size='50' text-anchor='middle'%3E%F0%9F%8E%85%3C/text%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700;9..144,900&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/santa/santa.css">
+</head>
+<body>
+  <!-- Santa's workshop video: three layered loops crossfaded by what Santa is doing -->
+  <div id="stage" class="stage">
+    <video id="v-idle"  class="clip on" src="/santa/media/idle.mp4"  poster="/santa/media/poster.jpg" muted playsinline loop preload="auto"></video>
+    <video id="v-talk"  class="clip"    src="/santa/media/talk.mp4"  muted playsinline loop preload="auto"></video>
+    <video id="v-laugh" class="clip"    src="/santa/media/laugh.mp4" data-max="3.3" muted playsinline preload="auto"></video>
+    <div class="grade"></div>
+  </div>
+  <canvas id="snow" class="snow"></canvas>
+
+  <!-- 1. Grown-up setup -->
+  <section id="setup" class="screen show">
+    <div class="card">
+      <div class="seal">✦ North Pole Express Line ✦</div>
+      <h1>A Live Call<br><span>with Santa</span></h1>
+      <p class="lede">Santa will see this in his big book before he picks up. Fill it in, then hand over the magic.</p>
+
+      <form id="setup-form" autocomplete="off">
+        <label class="field">
+          <span>Child's name <em>(what Santa will call them)</em></span>
+          <input id="f-name" maxlength="40" placeholder="e.g. Lily" required>
+        </label>
+        <label class="field small">
+          <span>Age <em>(optional)</em></span>
+          <input id="f-age" inputmode="numeric" maxlength="3" placeholder="6">
+        </label>
+        <label class="field">
+          <span>Things Santa “just knows” <em>(optional, secret from the child)</em></span>
+          <textarea id="f-knows" rows="4" maxlength="1200" placeholder="Has a puppy named Biscuit. Just learned to ride a bike without training wheels. Has been helping baby brother Max. Loves dinosaurs and the color purple. Wants a telescope."></textarea>
+          <small>Santa slips these in as if the elves told him. This is what makes it unforgettable.</small>
+        </label>
+        <label class="check">
+          <input type="checkbox" id="f-cam">
+          <span>Show my child's camera in a little picture-in-picture window, like a real video call <em>(it stays on this device and isn't sent anywhere)</em></span>
+        </label>
+        <label class="check">
+          <input type="checkbox" id="f-captions">
+          <span>Show subtitles of what Santa says</span>
+        </label>
+        <button class="btn gold" type="submit">Ring the North Pole <span class="bell">🔔</span></button>
+        <p class="fine">Santa needs the microphone so he can hear. Use Chrome, Edge or Safari, turn the volume up, and find a quiet, cozy spot.</p>
+      </form>
+    </div>
+  </section>
+
+  <!-- 2. Connecting -->
+  <section id="connecting" class="screen">
+    <div class="ring">
+      <div class="pulse"></div><div class="pulse d2"></div><div class="pulse d3"></div>
+      <div class="ring-icon">🎅</div>
+    </div>
+    <h2 id="connect-title">Calling the North Pole…</h2>
+    <p id="connect-sub">The elves are fetching Santa from the workshop</p>
+  </section>
+
+  <!-- 3. The call -->
+  <section id="call" class="screen hud">
+    <header class="hud-top">
+      <div class="live"><i></i>LIVE</div>
+      <div class="where">Santa's Workshop · North Pole<small id="timer">00:00</small></div>
+    </header>
+
+    <div id="pip" class="pip hidden"><video id="selfie" muted playsinline autoplay></video><span id="pip-name"></span></div>
+
+    <div id="caption" class="caption hidden"></div>
+
+    <footer class="hud-bottom">
+      <div id="status" class="status listening">
+        <div class="meter"><b></b><b></b><b></b><b></b><b></b></div>
+        <span id="status-text">Santa is listening…</span>
+      </div>
+      <div class="controls">
+        <button id="btn-mute" class="round" title="Mute microphone" aria-label="Mute microphone">
+          <svg viewBox="0 0 24 24"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.93V21h2v-2.07A7 7 0 0 0 19 12Z"/></svg>
+        </button>
+        <button id="btn-end" class="round end" title="Say goodbye" aria-label="End call">
+          <svg viewBox="0 0 24 24"><path d="M12 9c-1.6 0-3.15.25-4.6.72v3.1c0 .39-.23.74-.56.9-.98.49-1.87 1.12-2.66 1.85a1 1 0 0 1-1.41-.02L.29 13.08a1 1 0 0 1 0-1.41C3.34 8.78 7.46 7 12 7s8.66 1.78 11.71 4.67a1 1 0 0 1 0 1.41l-2.48 2.48a1 1 0 0 1-1.41.02 11.3 11.3 0 0 0-2.66-1.85 1 1 0 0 1-.56-.9v-3.1A15 15 0 0 0 12 9Z"/></svg>
+        </button>
+      </div>
+    </footer>
+  </section>
+
+  <!-- 4. Goodbye + Nice List certificate -->
+  <section id="bye" class="screen">
+    <div class="certificate" id="certificate">
+      <div class="cert-inner">
+        <div class="cert-top">Official Document of the North Pole</div>
+        <h2>Nice List</h2>
+        <p class="cert-line">This certifies that</p>
+        <div class="cert-name" id="cert-name">—</div>
+        <p class="cert-line">talked with Santa Claus himself on <b id="cert-date"></b><br>and is officially on Santa's <b>Nice List</b> this Christmas.</p>
+        <div class="cert-sign">
+          <div><span class="sig">Santa Claus</span><small>Santa Claus</small></div>
+          <div class="wax">N·P</div>
+          <div><span class="sig elf">Head Elf</span><small>Head Elf, Workshop Records</small></div>
+        </div>
+      </div>
+    </div>
+    <div class="bye-actions">
+      <button id="btn-again" class="btn gold">Call Santa again</button>
+      <button id="btn-print" class="btn ghost">Print certificate</button>
+      <button id="btn-edit" class="btn ghost">Grown-up settings</button>
+    </div>
+  </section>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script type="module" src="/santa/santa.js"></script>
+</body>
+</html>

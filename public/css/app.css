@@ -149,3 +149,14 @@ input, select { font: inherit; color: inherit; }
   .invite img { display: none; }
   .hero { margin-top: 30px; }
 }
+
+/* Talk to Santa banner */
+.santa-banner { display: flex; align-items: center; gap: 18px; text-decoration: none; color: #fff6e6; padding: 14px 20px 14px 14px; border-radius: 20px;
+  background: linear-gradient(110deg, #5a0f16, #8e1420 55%, #1f5c3a); border: 1px solid rgba(242,199,107,.45); box-shadow: 0 14px 40px rgba(142,20,32,.35); transition: transform .2s; }
+.santa-banner:hover { transform: translateY(-2px); }
+.santa-banner img { width: 120px; height: 76px; object-fit: cover; object-position: 30% 30%; border-radius: 12px; flex: none; }
+.santa-banner div { display: grid; gap: 4px; flex: 1; }
+.santa-banner b { font-size: 18px; }
+.santa-banner span { font-size: 14px; opacity: .85; }
+.santa-banner i { font-style: normal; font-weight: 800; color: #f2c76b; white-space: nowrap; }
+@media (max-width: 560px) { .santa-banner img { width: 84px; height: 64px; } .santa-banner i { display: none; } }

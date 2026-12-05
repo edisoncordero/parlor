@@ -78,7 +78,35 @@ app.get('/api/qr', async (req, res) => {
 const sendPlay = (_req, res) => res.sendFile(path.join(ROOT, 'public/play.html'));
 app.get('/r/:code', sendPlay);
 app.get('/solo/:game', sendPlay);
-app.get('/healthz', (_req, res) => res.json({ ok: true, rooms: rooms.size }));
+// ---- Talk to Santa (/santa) ----------------------------------------------------------------
+// Santa's voice, ears and brain are an ElevenLabs Conversational AI agent. If the agent is locked
+// (auth on in ElevenLabs) the server hands the browser a short-lived signed URL using
+// ELEVENLABS_API_KEY, so the key never reaches the browser. Otherwise the browser connects with the
+// public agent id.
+const SANTA_AGENT_ID = process.env.SANTA_AGENT_ID || 'agent_0701m923chw8fk7rh6d9nj6qfy25';
+app.get('/api/santa/session', async (_req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  const key = process.env.ELEVENLABS_API_KEY;
+  if (!key) return res.json({ agentId: SANTA_AGENT_ID });
+  const q = `agent_id=${encodeURIComponent(SANTA_AGENT_ID)}`;
+  try {
+    // WebRTC token first (best echo cancellation), then a WebSocket signed URL.
+    const t = await fetch(`https://api.elevenlabs.io/v1/convai/conversation/token?${q}`, { headers: { 'xi-api-key': key } });
+    if (t.ok) {
+      const { token } = await t.json();
+      if (token) return res.json({ conversationToken: token });
+    }
+    const r = await fetch(`https://api.elevenlabs.io/v1/convai/conversation/get-signed-url?${q}`, { headers: { 'xi-api-key': key } });
+    if (!r.ok) throw new Error(`ElevenLabs ${r.status}`);
+    const { signed_url: signedUrl } = await r.json();
+    res.json({ signedUrl });
+  } catch (e) {
+    console.error('santa session failed', e.message);
+    res.json({ agentId: SANTA_AGENT_ID });
+  }
+});
+
+app.get('/healthz',(_req, res) => res.json({ ok: true, rooms: rooms.size }));
 
 const server = http.createServer(app);
 const io = new Server(server, { cors: { origin: false }, pingInterval: 10000, pingTimeout: 20000 });
