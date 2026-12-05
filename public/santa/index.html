@@ -15,10 +15,8 @@
 <body>
   <!-- Santa's workshop video: three layered loops crossfaded by what Santa is doing -->
   <div id="stage" class="stage">
-    <video id="v-idle"  class="clip on" src="/santa/media/idle.mp4"  poster="/santa/media/poster.jpg" muted playsinline loop preload="auto"></video>
-    <video id="v-talk"  class="clip"    src="/santa/media/talk.mp4"  muted playsinline loop preload="auto"></video>
-    <video id="v-laugh" class="clip"    src="/santa/media/laugh.mp4" data-max="3.3" muted playsinline preload="auto"></video>
-    <div class="grade"></div>
+    <canvas id="backdrop" class="backdrop" width="64" height="36"></canvas>
+    <div id="frame" class="frame"><div class="grade"></div></div>
   </div>
   <canvas id="snow" class="snow"></canvas>
 
@@ -77,6 +75,7 @@
     <div id="pip" class="pip hidden"><video id="selfie" muted playsinline autoplay></video><span id="pip-name"></span></div>
 
     <div id="caption" class="caption hidden"></div>
+    <div id="rotate" class="rotate">📱↻ Turn sideways for a bigger Santa</div>
 
     <footer class="hud-bottom">
       <div id="status" class="status listening">

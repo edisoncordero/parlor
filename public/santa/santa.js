@@ -1,7 +1,7 @@
 // Talk to Santa: a live "video call" with Santa in his workshop.
 // Ears + brain + voice: an ElevenLabs Conversational AI agent (speech-to-text, LLM, Santa's voice).
-// Face: three looping Higgsfield clips of the same shot (listening / talking / laughing) crossfaded
-// in real time from what the agent is doing and how loud Santa's voice is at that instant.
+// Face: a pool of Higgsfield clips of the same shot (listening / talking / laughing), sequenced at
+// random and crossfaded in real time from what the agent is doing and how loud Santa's voice is.
 import { Conversation } from './vendor/elevenlabs-client.js';
 
 const $ = (id) => document.getElementById(id);
@@ -100,42 +100,128 @@ function bells(duration = 2.4) {
 }
 
 // ---------------------------------------------------------------- Santa's face
-const clips = { idle: $('v-idle'), talk: $('v-talk'), laugh: $('v-laugh') };
-let face = 'idle';
+// Every clip starts and ends on the same frame, so any clip can follow any other. Each state has a
+// pool; when a clip ends the next one is picked at random (never the same twice in a row when the
+// pool has more than one) at a slightly different speed, so the scene never feels like a loop.
+// Repeated names are weights. Clips with a big gesture never play twice in a row.
+const POOLS = {
+  idle: ['idle', 'idle', 'idle2'],
+  talk: ['talk', 'talk2'],
+  laugh: ['laugh'],
+};
+const NO_REPEAT = new Set(['idle2', 'talk2']);
+const frame = $('frame');
+const vids = {};
+for (const name of new Set(Object.values(POOLS).flat())) {
+  const v = document.createElement('video');
+  v.className = 'clip'; v.src = `/santa/media/${name}.mp4`;
+  v.muted = true; v.playsInline = true; v.preload = 'auto';
+  v.setAttribute('playsinline', ''); v.setAttribute('muted', '');
+  v.dataset.name = name;
+  v.addEventListener('error', () => { v.dataset.broken = '1'; });
+  v.addEventListener('ended', () => onClipEnded(v));
+  frame.prepend(v);
+  vids[name] = v;
+}
+const LAUGH_MAX = 3.3;
+const poolOf = (v) => Object.keys(POOLS).find((k) => k !== 'laugh' && POOLS[k].includes(v.dataset.name)) || 'laugh';
+let cur = null;           // the visible <video>
+let face = 'idle';        // state we want to show
 let laughing = false;
 let lastLaugh = -1e9;
-function setFace(next) {
-  if (laughing && next !== 'laugh') return;
-  if (next === face) return;
-  face = next;
-  for (const [k, v] of Object.entries(clips)) v.classList.toggle('on', k === next);
+const lastInPool = {};    // pool -> element last shown (to resume it, and to avoid repeats)
+
+function usable(name) { const v = vids[name]; return v && !v.dataset.broken ? v : null; }
+function pick(pool, avoid) {
+  const all = POOLS[pool].map(usable).filter(Boolean);
+  const varied = all.filter((v) => v !== avoid || !NO_REPEAT.has(v.dataset.name));
+  const choices = varied.length ? varied : all;
+  return choices[Math.floor(Math.random() * choices.length)] || null;
 }
-function unlockVideos() {
-  for (const v of Object.values(clips)) {
-    const p = v.play(); if (p) p.catch(() => {});
-    if (v === clips.laugh) p?.then(() => { v.pause(); v.currentTime = 0; }).catch(() => {});
+function showClip(v, { restart = false } = {}) {
+  if (!v) return;
+  if (restart) { try { v.currentTime = 0; } catch {} }
+  v.playbackRate = v === vids.laugh ? 1 : 0.92 + Math.random() * 0.12;
+  const p = v.play(); if (p) p.catch(() => {});
+  if (v !== cur) {
+    v.classList.add('on');
+    const old = cur; cur = v;
+    if (old) { old.classList.remove('on'); setTimeout(() => { if (old !== cur) old.pause(); }, 350); }
   }
+  lastInPool[poolOf(v)] = v;
+}
+function setFace(next) {
+  if (laughing && next !== 'laugh') { face = next; return; }
+  if (cur && next === face && poolOf(cur) === next) return;
+  face = next;
+  // Resume the clip this state showed last (keeps motion continuous when Santa pauses mid-sentence).
+  const v = lastInPool[next] && !lastInPool[next].ended ? lastInPool[next] : pick(next, lastInPool[next]);
+  showClip(v);
+}
+function onClipEnded(v) {
+  if (v !== cur) return;
+  if (v === vids.laugh) return endLaugh();
+  showClip(pick(face === 'laugh' ? 'idle' : face, v), { restart: true });
 }
 function laugh() {
   const now = performance.now();
-  if (laughing || now - lastLaugh < 9000) return;
+  if (laughing || !usable('laugh') || now - lastLaugh < 9000) return;
   lastLaugh = now; laughing = true;
-  const v = clips.laugh;
-  v.currentTime = 0; v.play().catch(() => {});
-  face = 'laugh';
-  for (const [k, el] of Object.entries(clips)) el.classList.toggle('on', k === 'laugh');
-  const stop = () => { laughing = false; v.removeEventListener('ended', stop); clearTimeout(timer); setFace(mode === 'speaking' ? 'talk' : 'idle'); };
-  const timer = setTimeout(stop, (Number(v.dataset.max) || 4.2) * 1000);
-  v.addEventListener('ended', stop);
+  const before = face;
+  showClip(vids.laugh, { restart: true });
+  face = before === 'laugh' ? 'talk' : before;
+  clearTimeout(laugh.t);
+  laugh.t = setTimeout(endLaugh, LAUGH_MAX * 1000);
+}
+function endLaugh() {
+  if (!laughing) return;
+  laughing = false; clearTimeout(laugh.t);
+  const target = mode === 'speaking' ? 'talk' : 'idle';
+  face = target;
+  showClip(pick(target, null));
+}
+function unlockVideos() {
+  for (const v of Object.values(vids)) {
+    const p = v.play();
+    if (p) p.then(() => { if (v !== cur) v.pause(); }).catch(() => {});
+  }
+  showClip(pick('idle'), { restart: true });
 }
 function waitForVideos(timeout = 8000) {
   return Promise.race([
-    Promise.all(Object.values(clips).map((v) => v.readyState >= 3 ? 0 : new Promise((r) => {
+    Promise.all(Object.values(vids).map((v) => v.readyState >= 3 ? 0 : new Promise((r) => {
       v.addEventListener('canplaythrough', r, { once: true }); v.addEventListener('error', r, { once: true });
     }))),
     new Promise((r) => setTimeout(r, timeout)),
   ]);
 }
+
+// Fit: cover on wide screens (tiny crop), but on tall screens show the whole 16:9 workshop so the
+// elves stay in view, with a live blurred copy of the video filling the rest.
+function layout() {
+  const w = innerWidth, h = innerHeight, ar = 16 / 9;
+  const wide = w / h >= 1.35;
+  let fw, fh;
+  if (wide) { fw = Math.max(w, h * ar); fh = fw / ar; }
+  else { fw = Math.min(w - 16, (h * 0.62) * ar); fw = Math.max(fw, Math.min(w, 320)); fh = fw / ar; }
+  frame.style.width = `${fw}px`; frame.style.height = `${fh}px`;
+  frame.style.top = wide ? '50%' : `${Math.max(fh / 2 + 70, h * 0.42)}px`;
+  frame.classList.toggle('fit', !wide);
+  document.body.classList.toggle('portrait', !wide && h > w);
+  const r = $('rotate'); if (r) r.style.top = `${Math.max(fh / 2 + 70, h * 0.42) + fh / 2 + 12}px`;
+}
+addEventListener('resize', layout); layout();
+showClip(pick('idle'), { restart: true }); // muted autoplay behind the setup card
+
+const bctx = $('backdrop').getContext('2d');
+setInterval(() => {
+  if (frame.classList.contains('fit') && cur && cur.readyState >= 2) {
+    try { bctx.drawImage(cur, 0, 0, 64, 36); } catch {}
+  }
+}, 120);
+const posterImg = new Image();
+posterImg.onload = () => bctx.drawImage(posterImg, 0, 0, 64, 36);
+posterImg.src = '/santa/media/poster.jpg';
 
 // ---------------------------------------------------------------- the call
 let conv = null;
@@ -292,7 +378,7 @@ function finishCall() {
   clearInterval(timerInt);
   wakeLock?.release?.().catch(() => {}); wakeLock = null;
   selfStream?.getTracks().forEach((t) => t.stop()); selfStream = null;
-  laughing = false; setFace('idle');
+  laughing = false; clearTimeout(laugh.t); setFace('idle');
   caption.classList.add('hidden');
   snow.density = 1;
   $('cert-name').textContent = settings?.name || 'A Very Good Child';
