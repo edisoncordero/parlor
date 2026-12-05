@@ -10,7 +10,7 @@ html,body{overflow:hidden}
 body{font-size:1.15vw}
 .screen{position:fixed;inset:0}
 /* lobby */
-#lobby{display:grid;grid-template-columns:38% 1fr;gap:2.5vw;padding:3vw}
+#lobby{display:grid;grid-template-columns:38% 1fr;gap:2.5vw;padding:3vw 3vw 6vw}
 #lobby h1{font-size:4.2vw;margin:0;line-height:1}
 #lobby h1 small{display:block;font-size:.3em;letter-spacing:.5em;color:var(--cyan);text-shadow:0 0 10px var(--cyan);margin-top:.6em}
 #qrBox{background:#fff;border-radius:16px;padding:1.2vw;width:min(100%,30vw);aspect-ratio:1;box-shadow:0 0 50px rgba(255,43,214,.5),0 0 0 4px var(--pink)}
@@ -18,12 +18,20 @@ body{font-size:1.15vw}
 #code{font-family:var(--f-disp);font-size:5vw;font-weight:900;letter-spacing:.25em;margin:.4em 0 0}
 #url{color:var(--dim);font-size:1.3vw;word-break:break-all}
 #grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(14vw,1fr));gap:.8vw;align-content:start;overflow:hidden}
-.pl{display:flex;align-items:center;gap:.7vw;padding:.7vw .9vw;border-radius:10px;background:rgba(255,255,255,.05);border:1px solid var(--line);border-left:6px solid var(--c);animation:pop .4s}
+.pl{display:flex;align-items:center;gap:.7vw;padding:.7vw .9vw;border-radius:10px;background:rgba(255,255,255,.05);border:1px solid var(--line);border-left:6px solid var(--c)}
+.pl.new{animation:pop .4s}
 .pl .e{font-size:2.6vw;line-height:1}
 .pl b{display:block;font-size:1.4vw}
 .pl span{color:var(--dim);font-size:1vw}
 .pl.off{opacity:.4}
 .pl .x{margin-left:auto;background:none;border:0;color:var(--dim);font-size:1.3vw;cursor:pointer}
+#grid.many{grid-template-columns:repeat(5,1fr);gap:.6vw}
+#grid.many .pl{padding:.45vw .6vw;gap:.5vw;border-left-width:4px;min-width:0}
+#grid.many .pl .e{font-size:1.9vw}
+#grid.many .pl b{font-size:1.1vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#grid.many .pl span{font-size:.8vw}
+#grid.many .pl>div:nth-child(2){min-width:0}
+#grid.many .pl .x{font-size:1vw}
 @keyframes pop{from{transform:scale(.6);opacity:0}}
 #admin{position:fixed;right:1.5vw;bottom:1.5vw;display:flex;gap:.8vw;align-items:center}
 #admin .btn{font-size:1.1vw}

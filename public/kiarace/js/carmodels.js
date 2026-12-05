@@ -317,6 +317,13 @@ export function modelInfo(key) {
   return { m, F, b: { L: m.L, W: m.W, wb: m.wb, wr: m.wr, cl: m.sill, belt: m.belt, roof: m.roof, nose: m.nose, tail: m.tailH, cab: [m.deck, m.roofR, m.roofF, m.cowl], fa: F.fa, ra: F.ra } };
 }
 
+// Body and cabin shells only, for far-away cars drawn many at once (instanced).
+export function liteCarGeos(key) {
+  const { m, F } = modelInfo(key);
+  let base = geoCache.get('body|' + key); if (!base) { base = { body: bodyGeo(m, F), cab: cabinGeo(m, F) }; geoCache.set('body|' + key, base); }
+  return { body: base.body, cab: base.cab, m };
+}
+
 export function buildCarMesh(key, opt = {}) {
   const { m, F, b } = modelInfo(key);
   const g = new THREE.Group(); const root = new THREE.Group(); g.add(root);

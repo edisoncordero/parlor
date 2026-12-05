@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { World } from './world.js?v=22';
 import { CARS, Vehicle, collideStatic, setEnv } from './cars.js?v=22';
-import { buildCarMesh as buildModel } from './carmodels.js?v=22';
+import { buildCarMesh as buildModel, liteCarGeos } from './carmodels.js?v=22';
 import { TIMES, makeSky, Post, Particles, Skids, ReflectionProbe } from './fx.js?v=22';
 import { Audio } from './audio.js?v=22';
 import { loadAssets, ASSETS, CITY_ASSETS } from './assets.js?v=22';
@@ -107,7 +107,7 @@ class Game {
     if (this.race) this.onLobby({ race: this.race, players: [...this.players.values()] }); // refresh the waiting text now that loading is done
   }
   onLobby({ race, players }) {
-    const prevState = this.race && this.race.state; this.race = race;
+    const prevState = this.race && this.race.state; if (!race.route && this.race) race.route = this.race.route; this.race = race;
     this.players = new Map(players.map(p => [p.id, p]));
     const p = this.players.get(me.pid); if (p) this.cp = Math.max(this.cp, p.cp);
     if (this.state === 'wait' && race.state === 'lobby') {
@@ -116,12 +116,12 @@ class Game {
       $('#wEdit').hidden = false;
     }
     if (race.state === 'racing' && prevState !== 'racing' && this.state === 'wait') this.placeForState();
-    if (!this.route || this.route.seed !== race.route.seed) this.buildRoute(race.route);
+    if (race.route && (!this.route || this.route.seed !== race.route.seed)) this.buildRoute(race.route);
   }
   onStart({ startAt, now, grids }) {
     this.offset = now - Date.now(); this.race.startAt = startAt; this.race.state = 'countdown';
     const g = grids[me.pid]; this.myGrid = g; this.resume = null; if (g && this.car) this.car.reset(g.x, g.z, g.yaw);
-    this.ghosts.forEach(gh => this.scene.remove(gh.mesh.group)); this.ghosts.clear();
+    this.clearGhosts();
     this.cp = 0; this.finished = false; this.atGate = false; this.prog = 0; this.toScreen('drive');
   }
   onSnap({ t, s }) {
@@ -238,12 +238,39 @@ class Game {
   }
 
   // ----- ghosts -----
+  // Up to 29 other cars. Only the nearest few get the full model (about 25 draw calls each); the rest share
+  // one instanced body, cabin and underglow (3 draw calls in all), and cars far away show only on the minimap.
+  // No ghost casts a shadow. This keeps a full 30-car grid cheap enough for phones.
   ghostFor(id) {
     let gh = this.ghosts.get(id); if (gh) return gh;
     const p = this.players.get(id); if (!p) return null;
-    const mesh = buildModel(p.car, { color: p.color, underglow: p.color });
-    const tag = this.tagSprite(p); tag.position.y = 2.6; mesh.group.add(tag);
-    this.scene.add(mesh.group); gh = { mesh, tag, x: 0, z: 0, yaw: 0, sp: 0, wheel: 0 }; this.ghosts.set(id, gh); return gh;
+    const tag = this.tagSprite(p); tag.visible = false; this.scene.add(tag);
+    gh = { id, p, full: null, tag, wheel: 0, isFull: false }; this.ghosts.set(id, gh); return gh;
+  }
+  fullModel(gh) {
+    if (gh.full) return gh.full;
+    const mesh = buildModel(gh.p.car, { color: gh.p.color, underglow: gh.p.color });
+    mesh.group.traverse(o => { o.castShadow = false; o.receiveShadow = false; });
+    mesh.headMat.emissiveIntensity = 3; mesh.tailMat.emissiveIntensity = 1.4;
+    mesh.group.visible = false; this.scene.add(mesh.group); return (gh.full = mesh);
+  }
+  clearGhosts() {
+    for (const gh of this.ghosts.values()) { this.scene.remove(gh.tag); gh.tag.material.map.dispose(); gh.tag.material.dispose(); if (gh.full) this.scene.remove(gh.full.group); }
+    this.ghosts.clear(); if (this.lite) for (const k of ['body', 'cab', 'glow', 'tail']) this.lite[k].count = 0;
+  }
+  buildLite() {
+    const N = 32, { body, cab, m } = liteCarGeos('sti');
+    const mk = (geo, mat) => { const im = new THREE.InstancedMesh(geo, mat, N); im.count = 0; im.frustumCulled = false; im.castShadow = false; this.scene.add(im); return im; };
+    const glowGeo = new THREE.PlaneGeometry(m.W + 1.2, m.L + 1); glowGeo.rotateX(-Math.PI / 2); glowGeo.translate(0, 0.05, 0);
+    const tailGeo = new THREE.BoxGeometry(m.W * 0.8, 0.12, 0.08); tailGeo.translate(0, m.tailH, -m.L / 2 + 0.02);
+    this.lite = {
+      body: mk(body, new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0.55, roughness: 0.3 })),
+      cab: mk(cab, new THREE.MeshStandardMaterial({ color: 0x07090d, metalness: 0.7, roughness: 0.15 })),
+      glow: mk(glowGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false })),
+      tail: mk(tailGeo, new THREE.MeshBasicMaterial({ color: 0xff2a1a })),
+      mat: new THREE.Matrix4(), q: new THREE.Quaternion(), v: new THREE.Vector3(), one: new THREE.Vector3(1, 1, 1), up: new THREE.Vector3(0, 1, 0), col: new THREE.Color(),
+    };
+    for (const k of ['body', 'glow']) { this.lite[k].setColorAt(0, this.lite.col); }
   }
   tagSprite(p) {
     const c = document.createElement('canvas'); c.width = 256; c.height = 64; const x = c.getContext('2d');
@@ -252,21 +279,44 @@ class Game {
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: true, fog: false, transparent: true })); s.scale.set(3, 0.75, 1); return s;
   }
   updateGhosts(dt) {
-    const S = this.snaps; if (S.length < 1) return;
+    const S = this.snaps; if (S.length < 1 || !this.world) return;
+    if (!this.lite) this.buildLite();
     const rt = this.serverNow() - 160; let a = S[0], b = S[S.length - 1];
     for (let i = S.length - 1; i > 0; i--) if (S[i - 1].t <= rt) { a = S[i - 1]; b = S[i]; break; }
     const f = b.t > a.t ? clamp((rt - a.t) / (b.t - a.t), 0, 1.2) : 1;
-    const A = new Map(a.s.map(r => [r[0], r])); const seen = new Set();
+    const A = new Map(a.s.map(r => [r[0], r])); const list = [];
+    const cx = this.car ? this.car.x : 0, cz = this.car ? this.car.z : 0;
     for (const r of b.s) {
-      const id = r[0]; if (id === me.pid) continue; const ra = A.get(id) || r; seen.add(id);
+      const id = r[0]; if (id === me.pid) continue; const ra = A.get(id) || r;
       const gh = this.ghostFor(id); if (!gh) continue;
-      const x = ra[1] + (r[1] - ra[1]) * f, z = ra[2] + (r[2] - ra[2]) * f, yaw = ra[3] + wrap(r[3] - ra[3]) * f;
-      const d = this.car ? Math.hypot(x - this.car.x, z - this.car.z) : 0;
-      gh.mesh.group.visible = d < 320; gh.mesh.group.position.set(x, 0, z); gh.mesh.group.rotation.y = yaw;
-      gh.wheel += r[4] * dt / 0.33; for (const w of gh.mesh.wheels) w.spin.rotation.x = gh.wheel;
-      gh.mesh.headMat.emissiveIntensity = 3; gh.mesh.tailMat.emissiveIntensity = 1.4;
+      gh.x = ra[1] + (r[1] - ra[1]) * f; gh.z = ra[2] + (r[2] - ra[2]) * f; gh.yaw = ra[3] + wrap(r[3] - ra[3]) * f; gh.sp = r[4];
+      gh.d = Math.hypot(gh.x - cx, gh.z - cz); gh.seen = true; list.push(gh);
     }
-    for (const [id, gh] of this.ghosts) if (!seen.has(id)) gh.mesh.group.visible = false;
+    // nearest first; a car that is already full detail gets a little slack so it doesn't flicker between the two
+    list.sort((p, q) => (p.d - (p.isFull ? 20 : 0)) - (q.d - (q.isFull ? 20 : 0)));
+    const L = this.lite, FULL_N = isTouch ? 5 : 8, FULL_R = 120, LITE_R = 420, TAG_R = 260;
+    let nFull = 0, nLite = 0, built = 0, nTag = 0; // name tags only on the 8 nearest, so a packed grid stays readable
+    for (const gh of list) {
+      let full = nFull < FULL_N && gh.d < FULL_R + (gh.isFull ? 20 : 0);
+      if (full && !gh.full) { if (built++ > 0) full = false; else this.fullModel(gh); } // build at most one new model per frame
+      gh.isFull = full;
+      if (full) {
+        nFull++; const g = gh.full.group; g.visible = true; g.position.set(gh.x, 0, gh.z); g.rotation.y = gh.yaw;
+        gh.wheel += gh.sp * dt / 0.33; for (const w of gh.full.wheels) w.spin.rotation.x = gh.wheel;
+      } else {
+        if (gh.full) gh.full.group.visible = false;
+        if (gh.d < LITE_R) {
+          L.v.set(gh.x, 0, gh.z); L.q.setFromAxisAngle(L.up, gh.yaw); L.mat.compose(L.v, L.q, L.one);
+          for (const k of ['body', 'cab', 'glow', 'tail']) L[k].setMatrixAt(nLite, L.mat);
+          L.col.setHex(gh.p.color); L.body.setColorAt(nLite, L.col); L.glow.setColorAt(nLite, L.col); nLite++;
+        }
+      }
+      gh.tag.visible = gh.d < TAG_R && nTag++ < 8; if (gh.tag.visible) gh.tag.position.set(gh.x, 2.6, gh.z);
+    }
+    for (const gh of this.ghosts.values()) { if (!gh.seen) { gh.tag.visible = false; if (gh.full) gh.full.group.visible = false; gh.isFull = false; } gh.seen = false; }
+    for (const k of ['body', 'cab', 'glow', 'tail']) { L[k].count = nLite; L[k].instanceMatrix.needsUpdate = true; }
+    L.body.instanceColor.needsUpdate = true; L.glow.instanceColor.needsUpdate = true;
+    this.ghostStats = { full: nFull, lite: nLite };
   }
 
   // ----- input -----
@@ -285,7 +335,7 @@ class Game {
     stick.addEventListener('pointermove', mv); stick.addEventListener('pointerup', end); stick.addEventListener('pointercancel', end);
     document.addEventListener('touchmove', (e) => { if (this.state === 'drive') e.preventDefault(); }, { passive: false });
     document.addEventListener('gesturestart', (e) => e.preventDefault());
-    $('#wEdit').onclick = () => { this.toScreen('form'); $('#jGo').textContent = 'Save'; $('#jGo').onclick = async () => { me.name = $('#jName').value.trim() || me.name; persist(); this.socket.emit('p:update', { name: me.name, car: me.car, emoji: me.emoji, color: me.color }); this.toScreen('wait'); this.audio.only = [CARS[me.car].snd]; await this.ensureCar(); this.ghosts.forEach(g => this.scene.remove(g.mesh.group)); this.ghosts.clear(); }; };
+    $('#wEdit').onclick = () => { this.toScreen('form'); $('#jGo').textContent = 'Save'; $('#jGo').onclick = async () => { me.name = $('#jName').value.trim() || me.name; persist(); this.socket.emit('p:update', { name: me.name, car: me.car, emoji: me.emoji, color: me.color }); this.toScreen('wait'); this.audio.only = [CARS[me.car].snd]; await this.ensureCar(); this.clearGhosts(); }; };
   }
   readInput() {
     const K = this.keys, has = (...c) => c.some(k => K.has(k));

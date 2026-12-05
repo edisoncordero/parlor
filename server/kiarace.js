@@ -109,7 +109,14 @@ export function attachKiaRace(app, io, root) {
 
   const pubPlayer = (p) => ({ id: p.id, name: p.name, car: p.car, emoji: p.emoji, color: p.color, cp: p.cp, connected: p.connected, finishedAt: p.finishedAt, lockUntil: p.lockUntil, atGate: !!p.q, attempts: p.q ? p.q.attempts : 0 });
   const raceInfo = (r) => ({ code: r.code, title: r.title, setName: r.setName, state: r.state, startAt: r.startAt, endAt: r.endAt, cpCount: r.cpCount, route: r.route, note: r.note, max: MAX_PLAYERS });
-  function lobby(r) { nsp.to(roomAll(r)).emit('lobby', { race: raceInfo(r), players: [...r.players.values()].map(pubPlayer) }); }
+  // The route only changes in the lobby (new race or rematch), so once the race is on, lobby updates leave
+  // it out: with 30 drivers these go out on every answer and the route is most of their size.
+  // During a race, bursts (30 drivers answering at once) are folded into at most one update every 250 ms.
+  function lobby(r) {
+    if (r.state === 'racing') { if (!r.lobbyT) r.lobbyT = setTimeout(() => { r.lobbyT = null; sendLobby(r); }, 250); return; }
+    clearTimeout(r.lobbyT); r.lobbyT = null; sendLobby(r);
+  }
+  function sendLobby(r) { const race = raceInfo(r); if (r.state !== 'lobby') delete race.route; nsp.to(roomAll(r)).emit('lobby', { race, players: [...r.players.values()].map(pubPlayer) }); }
   function event(r, text, kind = 'info') { const e = { t: Date.now(), text, kind }; r.events.push(e); if (r.events.length > 40) r.events.shift(); nsp.to(roomTV(r)).emit('event', e); }
 
   function standings(r) {

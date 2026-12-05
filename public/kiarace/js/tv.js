@@ -26,11 +26,15 @@ socket.on('rematch', (m) => { S.race = m.race; S.snaps = []; $('#ticker').innerH
 
 function show(s) { for (const id of ['lobby', 'race', 'results']) $('#' + id).hidden = id !== s; $('#aStart').hidden = s !== 'lobby'; $('#aEnd').hidden = s !== 'race'; $('#aRe').hidden = s !== 'results'; }
 function onLobby({ race, players }) {
+  if (!race.route && S.race) race.route = S.race.route;
   S.race = race; S.players = new Map(players.map(p => [p.id, p]));
   $('#title').firstChild.textContent = race.title || 'Kia Quiz Race'; $('#raceTitle').textContent = `${race.title} · ${race.cpCount} checkpoints`;
   if (race.state === 'lobby') {
     show('lobby'); $('#count').textContent = players.length;
-    $('#grid').innerHTML = players.map(p => `<div class="pl ${p.connected ? '' : 'off'}" style="--c:${hex(p.color)}"><div class="e">${esc(p.emoji)}</div><div><b>${esc(p.name)}</b><span>${esc(carName(p.car))}</span></div>${S.admin ? `<button class="x" data-k="${esc(p.id)}" title="Remove">✕</button>` : ''}</div>`).join('') || '<div style="color:var(--dim);font-size:1.6vw">Scan the QR code with your phone camera to join.</div>';
+    $('#grid').classList.toggle('many', players.length > 15); // 30 drivers: five narrower columns so all fit
+    const seen = S.seenIds || (S.seenIds = new Set());
+    $('#grid').innerHTML = players.map(p => `<div class="pl ${p.connected ? '' : 'off'} ${seen.has(p.id) ? '' : 'new'}" style="--c:${hex(p.color)}"><div class="e">${esc(p.emoji)}</div><div><b>${esc(p.name)}</b><span>${esc(carName(p.car))}</span></div>${S.admin ? `<button class="x" data-k="${esc(p.id)}" title="Remove">✕</button>` : ''}</div>`).join('') || '<div style="color:var(--dim);font-size:1.6vw">Scan the QR code with your phone camera to join.</div>';
+    for (const p of players) seen.add(p.id);
   } else if (race.state === 'countdown' || race.state === 'racing') { if ($('#race').hidden) { show('race'); fitMap(); } }
   else if (race.state === 'done' && $('#results').hidden && S.last) showResults(S.last);
 }
@@ -87,25 +91,40 @@ function draw(now) {
   if (sn.length) {
     const rt = sNow - 200; let a = sn[0], b = sn[sn.length - 1]; for (let i = sn.length - 1; i > 0; i--) if (sn[i - 1].t <= rt) { a = sn[i - 1]; b = sn[i]; break; }
     const f = b.t > a.t ? Math.max(0, Math.min(1.2, (rt - a.t) / (b.t - a.t))) : 1; const A = new Map(a.s.map(q => [q[0], q])); rows = b.s;
-    const stuck = [];
-    for (let k = b.s.length - 1; k >= 0; k--) { // draw leaders last so they sit on top
+    // place everyone, then group drivers that sit on top of each other (a whole field parked at one gate)
+    const R = Math.max(15, fs * 0.72); const groups = [];
+    for (let k = 0; k < b.s.length; k++) { // in race order, so each group's first member is its best placed
       const q = b.s[k], qa = A.get(q[0]) || q, p = S.players.get(q[0]); if (!p) continue;
       const wx = qa[1] + (q[1] - qa[1]) * f, wz = qa[2] + (q[2] - qa[2]) * f; const px = X(wx), pz = Z(wz);
       let it = interp.get(q[0]); if (!it) interp.set(q[0], it = { x: px, z: pz }); it.x += (px - it.x) * 0.35; it.z += (pz - it.z) * 0.35;
-      const R = Math.max(15, fs * 0.72);
-      x.fillStyle = hex(p.color); x.shadowColor = hex(p.color); x.shadowBlur = 18; x.beginPath(); x.arc(it.x, it.z, R, 0, Math.PI * 2); x.fill(); x.shadowBlur = 0;
-      x.fillStyle = '#05060a'; x.beginPath(); x.arc(it.x, it.z, R - 3, 0, Math.PI * 2); x.fill();
-      x.font = `${R * 1.25}px system-ui, "Apple Color Emoji", "Segoe UI Emoji"`; x.fillText(p.emoji, it.x, it.z + 2);
-      x.font = `700 ${R * 0.75}px Rajdhani, sans-serif`; x.fillStyle = '#fff'; x.fillText(p.name, it.x, it.z + R * 1.65);
-      if (q[8] === 2) stuck.push({ p, x: it.x, z: it.z - R * 1.8, R });
-      if (k === 0 && !q[8]) { x.strokeStyle = '#ffc23a'; x.lineWidth = 3; x.beginPath(); x.arc(it.x, it.z, R + 5 + Math.sin(now / 200) * 2, 0, Math.PI * 2); x.stroke(); }
+      const m = { q, p, k, x: it.x, z: it.z };
+      const g = groups.find(g => Math.hypot(g.x - m.x, g.z - m.z) < R * 2.1);
+      if (g) g.list.push(m); else groups.push({ x: m.x, z: m.z, list: [m] });
     }
-    // "answering" bubbles over drivers parked at a gate
-    for (const st of stuck) {
-      const pl = S.players.get(st.p.id) || st.p; const tries = pl.attempts || 0; const t = tries >= 2 ? `stuck · ${tries} tries` : tries === 1 ? 'retrying…' : 'answering…';
-      x.font = `700 ${st.R * 0.7}px Rajdhani, sans-serif`; const w = x.measureText(t).width + 18, h = st.R * 1.05;
-      x.fillStyle = tries >= 2 ? '#ff3b4e' : '#19e6ff'; x.beginPath(); if (x.roundRect) x.roundRect(st.x - w / 2, st.z - h, w, h, h / 2); else x.rect(st.x - w / 2, st.z - h, w, h); x.fill();
-      x.fillStyle = '#05060a'; x.fillText(t, st.x, st.z - h / 2 + 1);
+    const disc = (m, cx, cz, rr) => {
+      x.fillStyle = hex(m.p.color); x.shadowColor = hex(m.p.color); x.shadowBlur = 18; x.beginPath(); x.arc(cx, cz, rr, 0, Math.PI * 2); x.fill(); x.shadowBlur = 0;
+      x.fillStyle = '#05060a'; x.beginPath(); x.arc(cx, cz, rr - 3, 0, Math.PI * 2); x.fill();
+      x.font = `${rr * 1.25}px system-ui, "Apple Color Emoji", "Segoe UI Emoji"`; x.fillText(m.p.emoji, cx, cz + 2);
+    };
+    const pill = (t, cx, cz, h, bg, fg) => {
+      x.font = `700 ${h * 0.68}px Rajdhani, sans-serif`; const w = x.measureText(t).width + 18;
+      x.fillStyle = bg; x.beginPath(); if (x.roundRect) x.roundRect(cx - w / 2, cz - h, w, h, h / 2); else x.rect(cx - w / 2, cz - h, w, h); x.fill();
+      x.fillStyle = fg; x.fillText(t, cx, cz - h / 2 + 1);
+    };
+    for (let gi = groups.length - 1; gi >= 0; gi--) { // leaders drawn last, on top
+      const g = groups[gi], lead = g.list[0], n = g.list.length;
+      // up to three more discs fanned out behind the leader
+      for (let j = Math.min(n - 1, 3); j >= 1; j--) disc(g.list[j], lead.x + j * R * 0.55, lead.z - j * R * 0.18, R * 0.82);
+      disc(lead, lead.x, lead.z, R);
+      x.font = `700 ${R * 0.75}px Rajdhani, sans-serif`; x.fillStyle = '#fff'; x.fillText(n > 1 ? `${lead.p.name} +${n - 1}` : lead.p.name, lead.x, lead.z + R * 1.65);
+      if (lead.k === 0 && !lead.q[8]) { x.strokeStyle = '#ffc23a'; x.lineWidth = 3; x.beginPath(); x.arc(lead.x, lead.z, R + 5 + Math.sin(now / 200) * 2, 0, Math.PI * 2); x.stroke(); }
+      // "answering" bubble over drivers parked at a gate
+      const atGate = g.list.filter(m => m.q[8] === 2); if (!atGate.length) continue;
+      const tries = atGate.map(m => (S.players.get(m.p.id) || m.p).attempts || 0); const nStuck = tries.filter(t => t >= 2).length;
+      let t;
+      if (atGate.length === 1) t = tries[0] >= 2 ? `stuck · ${tries[0]} tries` : tries[0] === 1 ? 'retrying…' : 'answering…';
+      else t = nStuck ? `${atGate.length} answering · ${nStuck} stuck` : `${atGate.length} answering…`;
+      pill(t, lead.x, lead.z - R * 1.8, R * 1.05, nStuck ? '#ff3b4e' : '#19e6ff', '#05060a');
     }
   }
   // countdown
