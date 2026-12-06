@@ -144,7 +144,7 @@ class Game {
   toScreen(s) {
     this.state = s;
     $('#join').hidden = s !== 'form'; $('#wait').hidden = s !== 'wait'; $('#results').hidden = s !== 'results';
-    $('#hud').hidden = s !== 'drive'; $('#touch').hidden = s !== 'drive' || !isTouch;
+    $('#hud').hidden = s !== 'drive'; $('#touch').hidden = s !== 'drive' || !isTouch || !$('#quiz').hidden;
     this.music.setMode(s === 'drive' ? 'race' : s === 'form' ? (this.music.mode || null) : 'lobby'); // waiting and results: lobby songs; racing: race songs
     if (s !== 'drive') this.closeQuiz();
   }
@@ -257,7 +257,7 @@ class Game {
   makeArrow() {
     const s = new THREE.Shape(); s.moveTo(0, 1.4); s.lineTo(1, 0); s.lineTo(0.38, 0); s.lineTo(0.38, -1); s.lineTo(-0.38, -1); s.lineTo(-0.38, 0); s.lineTo(-1, 0); s.closePath();
     const m = new THREE.Mesh(new THREE.ShapeGeometry(s), new THREE.MeshBasicMaterial({ color: 0x19e6ff, transparent: true, opacity: 0.9, depthTest: false, fog: false, side: THREE.DoubleSide }));
-    m.geometry.rotateX(-Math.PI / 2); m.geometry.scale(1.4, 1, 1.4); m.renderOrder = 10; return m;
+    m.geometry.rotateX(Math.PI / 2); m.geometry.scale(1.4, 1, 1.4); m.renderOrder = 10; return m; // shape tip (+y) -> +z, which rotation.y aims at the target
   }
 
   // ----- ghosts -----
@@ -356,7 +356,7 @@ class Game {
     const end = (e) => { if (e.pointerId !== sid) return; sid = null; this.stick = null; knob.style.transform = ''; };
     stick.addEventListener('pointerdown', (e) => { e.preventDefault(); sid = e.pointerId; try { stick.setPointerCapture(sid); } catch { } const r = stick.getBoundingClientRect(); cx = r.left + r.width / 2; mv(e); });
     stick.addEventListener('pointermove', mv); stick.addEventListener('pointerup', end); stick.addEventListener('pointercancel', end);
-    document.addEventListener('touchmove', (e) => { if (this.state === 'drive') e.preventDefault(); }, { passive: false });
+    document.addEventListener('touchmove', (e) => { if (this.state === 'drive' && !(e.target.closest && e.target.closest('#quiz'))) e.preventDefault(); }, { passive: false });
     document.addEventListener('gesturestart', (e) => e.preventDefault());
     $('#wEdit').onclick = () => { this.toScreen('form'); $('#jGo').textContent = 'Save'; $('#jGo').onclick = async () => { me.name = $('#jName').value.trim() || me.name; persist(); this.socket.emit('p:update', { name: me.name, car: me.car, emoji: me.emoji, color: me.color }); this.toScreen('wait'); this.audio.only = [CARS[me.car].snd]; await this.ensureCar(); this.clearGhosts(); }; };
   }
@@ -378,18 +378,34 @@ class Game {
     $('#qCp').textContent = `CHECKPOINT ${q.cp + 1} / ${q.of}`; $('#qCat').textContent = q.cat || ''; $('#qText').textContent = q.text;
     box.innerHTML = q.choices.map((c, i) => `<button type="button" data-i="${i}"><i>${'ABCDEF'[i]}</i><span>${esc(c)}</span></button>`).join('');
     $('#qMsg').textContent = q.attempts ? `Try #${q.attempts + 1}. Same question, the choices moved.` : '';
+    this.answering = false;
     box.onclick = (e) => { const b = e.target.closest('button'); if (!b || b.disabled) return; this.answer(+b.dataset.i, b); };
-    $('#quiz').hidden = false; this.lockBar(q.lockUntil);
+    $('#quiz').hidden = false; this.quizControls(true); this.lockBar(q.lockUntil);
   }
+  /** While a question is open the driving buttons are hidden and let go, so no tap can land on them. */
+  quizControls(open) {
+    if (open) { for (const k of [...this.keys]) if (k.startsWith('t-')) this.keys.delete(k); this.stick = null; document.querySelectorAll('#touch .down').forEach(b => b.classList.remove('down')); $('#knob').style.transform = ''; }
+    $('#touch').hidden = open || this.state !== 'drive' || !isTouch;
+  }
+  setChoices(on) { document.querySelectorAll('#qChoices button').forEach(b => b.disabled = !on); }
   lockBar(until) {
-    const btns = [...document.querySelectorAll('#qChoices button')]; const total = 3000;
-    const tick = () => { const left = until - this.serverNow(); const on = left > 0; btns.forEach(b => b.disabled = on); $('#qLock i').style.width = on ? (left / total * 100) + '%' : '0%'; if (on) requestAnimationFrame(tick); };
+    const btns = [...document.querySelectorAll('#qChoices button')]; const total = 3000; const tok = this.lockTok = (this.lockTok || 0) + 1;
+    until = Math.min(until || 0, this.serverNow() + total); // a bad clock estimate can never lock the buttons for longer than that
+    const tick = () => { if (tok !== this.lockTok) return; const left = until - this.serverNow(); const on = left > 0; btns.forEach(b => b.disabled = on); $('#qLock i').style.width = on ? (left / total * 100) + '%' : '0%'; if (on) requestAnimationFrame(tick); };
     tick();
   }
   answer(i, btn) {
-    const q = this.question; if (!q) return; document.querySelectorAll('#qChoices button').forEach(b => b.disabled = true);
-    this.socket.emit('p:answer', { cp: q.cp, choice: i }, (a) => {
-      if (!a || a.error) { if (a && a.lockUntil) this.lockBar(a.lockUntil); else document.querySelectorAll('#qChoices button').forEach(b => b.disabled = false); return; }
+    const q = this.question; if (!q || this.answering) return; this.answering = true; this.lockTok = (this.lockTok || 0) + 1; this.setChoices(false);
+    // a reply can get lost when the phone's connection blips: never leave the buttons dead, give them back after a few seconds
+    this.socket.timeout(5000).emit('p:answer', { cp: q.cp, choice: i }, (err, a) => {
+      if (q !== this.question) return; this.answering = false;
+      if (err || !a) { this.setChoices(true); $('#qMsg').innerHTML = '<span style="color:var(--amber,#ffb020)">Connection hiccup.</span> Tap your answer again.'; return; }
+      if (a.error) {
+        if (a.lockUntil) return this.lockBar(a.lockUntil);
+        // the server has no open question for us (e.g. after a reconnect): ask for it again instead of leaving the buttons dead
+        $('#qMsg').textContent = 'Reloading the question...'; return this.reAsk();
+      }
+      this.answering = true;
       if (!a.correct) {
         btn.classList.add('bad'); this.buzz([60, 40, 60, 40, 120]); if (this.audio.ready) this.audio.tone('square', 220, 140, 0.15, 0.25);
         const where = a.back ? 'checkpoint ' + a.back : 'the start';
@@ -407,7 +423,14 @@ class Game {
       }, a.explain ? 1600 : 700);
     });
   }
-  closeQuiz() { $('#quiz').hidden = true; this.question = null; }
+  closeQuiz() { $('#quiz').hidden = true; this.question = null; this.answering = false; this.lockTok = (this.lockTok || 0) + 1; this.quizControls(false); }
+  reAsk() {
+    const q = this.question; this.sendPos(true);
+    this.socket.timeout(5000).emit('p:gate', { cp: this.cp }, (err, a) => {
+      if (q !== this.question) return; // a fresh question already arrived
+      if (err || !a || a.error) { this.closeQuiz(); this.atGate = false; this.toast(err ? 'Connection hiccup, drive through the checkpoint again' : a.error, '#ff3b4e'); }
+    });
+  }
   respawn(r, where) {
     this.closeQuiz(); this.atGate = false; if (!r || !this.car) return;
     this.car.reset(r.x, r.z, r.yaw); this.car.vF = 0; this.prog = r.prog; this.camSnap = true; this.sendPos(true);
@@ -478,7 +501,7 @@ class Game {
     if (!this.finished && !this.atGate) {
       const [gx, gz] = R.pts[maxPt]; const d = Math.hypot(c.x - gx, c.z - gz);
       if (d < GATE_R) {
-        if (this.cp < n) { this.atGate = true; this.buzz(80); this.sendPos(true); this.socket.emit('p:gate', { cp: this.cp }, (a) => { if (a && a.error) { this.atGate = false; this.toast(a.error, '#ff3b4e'); } }); }
+        if (this.cp < n) { this.atGate = true; this.buzz(80); this.sendPos(true); this.socket.timeout(5000).emit('p:gate', { cp: this.cp }, (err, a) => { if (this.question) return; if (err || (a && a.error)) { this.atGate = false; this.toast(err ? 'Connection hiccup, drive through again' : a.error, '#ff3b4e'); } }); }
         else { this.finished = true; this.sendPos(true); this.socket.emit('p:finish', {}, (a) => { if (!a || a.error) { this.finished = false; return; } $('#big').textContent = ordinal(a.place); $('#big').style.opacity = 1; this.toast('FINISHED · ' + fmtT(a.timeMs), '#ffc23a'); if (this.audio.ready) this.audio.uiOk(); }); }
       }
     }

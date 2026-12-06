@@ -76,7 +76,7 @@ html,body{overflow:hidden;touch-action:none;user-select:none;-webkit-user-select
 #bNos{right:calc(30px + env(safe-area-inset-right));bottom:calc(122px + env(safe-area-inset-bottom));width:66px;height:66px;border-color:var(--cyan)}
 #bRst{left:calc(18px + env(safe-area-inset-left));bottom:calc(140px + env(safe-area-inset-bottom));width:52px;height:52px;border-radius:12px;font-size:10px}
 /* quiz */
-#quiz{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:calc(10px + env(safe-area-inset-top)) 12px calc(10px + env(safe-area-inset-bottom));background:radial-gradient(ellipse at center,rgba(5,6,10,.55),rgba(5,6,10,.9))}
+#quiz{position:fixed;inset:0;z-index:20;touch-action:pan-y;display:flex;align-items:center;justify-content:center;padding:calc(10px + env(safe-area-inset-top)) 12px calc(10px + env(safe-area-inset-bottom));background:radial-gradient(ellipse at center,rgba(5,6,10,.55),rgba(5,6,10,.9))}
 #quiz .card{width:100%;max-width:720px;max-height:100%;overflow:auto;padding:16px;border:1px solid rgba(255,43,214,.6);box-shadow:0 0 40px rgba(255,43,214,.35),inset 0 0 30px rgba(255,43,214,.08)}
 #qHead{display:flex;justify-content:space-between;align-items:center;font-family:var(--f-disp);font-size:12px;letter-spacing:.18em;color:var(--cyan)}
 #qText{font-size:clamp(19px,4.6vw,26px);font-weight:700;margin:10px 0 14px;line-height:1.2}
