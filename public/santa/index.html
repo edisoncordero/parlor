@@ -49,6 +49,10 @@
           <input type="checkbox" id="f-captions">
           <span>Show subtitles of what Santa says</span>
         </label>
+        <label class="check">
+          <input type="checkbox" id="f-ptt" checked>
+          <span><b>Hold-to-talk button</b> (recommended): Santa only listens while the big button is pressed, so the TV, siblings and background noise can't confuse him. Untick for hands-free.</span>
+        </label>
         <button class="btn gold" type="submit">Ring the North Pole <span class="bell">🔔</span></button>
         <p class="fine">Santa needs the microphone so he can hear. Use Chrome, Edge or Safari, turn the volume up, and find a quiet, cozy spot.</p>
       </form>
@@ -83,6 +87,9 @@
         <span id="status-text">Santa is listening…</span>
       </div>
       <div class="controls">
+        <button id="btn-talk" class="talk hidden" aria-label="Hold to talk to Santa">
+          <span class="talk-icon">🎤</span><span id="talk-label">Hold to talk</span>
+        </button>
         <button id="btn-mute" class="round" title="Mute microphone" aria-label="Mute microphone">
           <svg viewBox="0 0 24 24"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.93V21h2v-2.07A7 7 0 0 0 19 12Z"/></svg>
         </button>

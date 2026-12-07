@@ -19,6 +19,7 @@ $('f-age').value = saved.age || '';
 $('f-knows').value = saved.knows || '';
 $('f-cam').checked = !!saved.cam;
 $('f-captions').checked = !!saved.captions;
+$('f-ptt').checked = saved.ptt !== false;
 
 const clean = (s, n) => String(s || '').replace(/[{}<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, n);
 
@@ -29,6 +30,7 @@ function readSettings() {
     knows: String($('f-knows').value || '').replace(/[{}<>]/g, '').trim().slice(0, 1200),
     cam: $('f-cam').checked,
     captions: $('f-captions').checked,
+    ptt: $('f-ptt').checked,
   };
 }
 
@@ -240,9 +242,11 @@ const caption = $('caption');
 let captionTimer;
 
 function setMode(m) {
+  const was = mode;
   mode = m;
   statusEl.className = `status ${m}`;
   statusText.textContent = m === 'speaking' ? 'Santa is talking…' : `Santa is listening to ${settings?.name || 'you'}…`;
+  if (settings?.ptt) pttMode(m, was);
   if (m !== 'speaking') {
     setFace('idle');
     clearTimeout(captionTimer);
@@ -295,6 +299,83 @@ function loop() {
   });
   requestAnimationFrame(loop);
 }
+
+// ---------------------------------------------------------------- hold-to-talk
+// In a real living room an always-open mic hears the TV, siblings and singing, so the agent can't
+// tell when the child has finished. With hold-to-talk the mic is muted (it sends silence) except
+// while the big button is held, so releasing it ends the turn and Santa answers right away.
+// A quick tap latches the mic on (tap again to finish) for little hands that can't hold.
+const talkBtn = $('btn-talk');
+const talkLabel = $('talk-label');
+let micOpen = false, pressAt = 0, latched = false, thinking = false, micTimer = null, thinkTimer = null;
+
+function setMic(open) {
+  micOpen = open;
+  try { conv?.setMicMuted(!open); } catch {}
+  talkBtn.classList.toggle('on', open);
+  clearTimeout(micTimer);
+  if (open) micTimer = setTimeout(() => closeMic(), 30000); // safety: never leave the mic stuck open
+}
+function talkIdle() {
+  thinking = false; clearTimeout(thinkTimer);
+  talkBtn.classList.remove('wait', 'on');
+  talkLabel.textContent = latched ? 'Tap when done' : 'Hold to talk';
+  statusText.textContent = `Press the button and talk to Santa, ${settings?.name || 'friend'}!`;
+}
+function openMic() {
+  if (!conv || mode === 'speaking') return;
+  thinking = false; clearTimeout(thinkTimer);
+  talkBtn.classList.remove('wait');
+  setMic(true);
+  talkLabel.textContent = latched ? 'Tap when done' : 'Talking… let go when done';
+  statusText.textContent = `Santa is listening to ${settings?.name || 'you'}…`;
+}
+function closeMic() {
+  if (!micOpen) return;
+  latched = false;
+  setMic(false);
+  thinking = true;
+  talkBtn.classList.add('wait');
+  talkLabel.textContent = 'Santa is thinking…';
+  statusText.textContent = 'Santa is thinking…';
+  // If Santa doesn't answer (nothing was heard), give the button back quickly.
+  clearTimeout(thinkTimer);
+  thinkTimer = setTimeout(() => { if (mode !== 'speaking') talkIdle(); }, 6000);
+}
+function pttMode(m, was) {
+  if (m === 'speaking') {
+    latched = false; setMic(false); thinking = false; clearTimeout(thinkTimer);
+    talkBtn.classList.add('wait'); talkBtn.classList.remove('on');
+    talkLabel.textContent = 'Santa is talking…';
+  } else if (was === 'speaking' || !thinking) {
+    if (!micOpen) talkIdle();
+  }
+}
+talkBtn.addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  if (!conv || mode === 'speaking') return;
+  try { talkBtn.setPointerCapture(e.pointerId); } catch {}
+  if (latched) { closeMic(); pressAt = 0; return; } // second tap finishes
+  pressAt = performance.now();
+  openMic();
+});
+const release = () => {
+  if (!pressAt) return;
+  const held = performance.now() - pressAt;
+  pressAt = 0;
+  if (!micOpen) return;
+  if (held < 400) { latched = true; talkLabel.textContent = 'Tap when done'; } // quick tap: stay on
+  else closeMic();
+};
+talkBtn.addEventListener('pointerup', release);
+talkBtn.addEventListener('pointercancel', release);
+talkBtn.addEventListener('contextmenu', (e) => e.preventDefault());
+// Grown-ups on a laptop can hold the space bar instead.
+addEventListener('keydown', (e) => {
+  if (e.code !== 'Space' || e.repeat || !settings?.ptt || !conv || e.target.closest?.('input,textarea,button')) return;
+  e.preventDefault(); if (latched) { closeMic(); return; } pressAt = performance.now() - 1000; openMic();
+});
+addEventListener('keyup', (e) => { if (e.code === 'Space' && settings?.ptt && conv) { e.preventDefault(); release(); } });
 
 async function startCall(s) {
   settings = s; ending = false;
@@ -360,7 +441,11 @@ async function startCall(s) {
       onError: (msg) => { console.warn('Santa error', msg); },
       onDisconnect: () => finishCall(),
     });
-    setMode('listening');
+    talkBtn.classList.toggle('hidden', !s.ptt);
+    $('btn-mute').classList.toggle('hidden', !!s.ptt);
+    latched = false; pressAt = 0; micOpen = false;
+    if (s.ptt) { setMic(false); talkBtn.classList.add('wait'); talkLabel.textContent = 'Santa is talking…'; }
+    setMode(mode === 'speaking' ? 'speaking' : 'listening');
     requestAnimationFrame(loop);
   } catch (e) {
     console.error(e);
@@ -379,6 +464,7 @@ function finishCall() {
   wakeLock?.release?.().catch(() => {}); wakeLock = null;
   selfStream?.getTracks().forEach((t) => t.stop()); selfStream = null;
   laughing = false; clearTimeout(laugh.t); setFace('idle');
+  clearTimeout(micTimer); clearTimeout(thinkTimer); micOpen = false; latched = false;
   caption.classList.add('hidden');
   snow.density = 1;
   $('cert-name').textContent = settings?.name || 'A Very Good Child';
