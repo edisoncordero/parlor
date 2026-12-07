@@ -19,7 +19,7 @@ $('f-age').value = saved.age || '';
 $('f-knows').value = saved.knows || '';
 $('f-cam').checked = !!saved.cam;
 $('f-captions').checked = !!saved.captions;
-$('f-ptt').checked = saved.ptt !== false;
+$('f-ptt').checked = saved.hold === true;
 
 const clean = (s, n) => String(s || '').replace(/[{}<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, n);
 
@@ -31,6 +31,7 @@ function readSettings() {
     cam: $('f-cam').checked,
     captions: $('f-captions').checked,
     ptt: $('f-ptt').checked,
+    hold: $('f-ptt').checked,
   };
 }
 
@@ -246,7 +247,7 @@ function setMode(m) {
   mode = m;
   statusEl.className = `status ${m}`;
   statusText.textContent = m === 'speaking' ? 'Santa is talking…' : `Santa is listening to ${settings?.name || 'you'}…`;
-  if (settings?.ptt) pttMode(m, was);
+  if (settings?.ptt) pttMode(m, was); else if (conv) handsFreeMode(m);
   if (m !== 'speaking') {
     setFace('idle');
     clearTimeout(captionTimer);
@@ -279,6 +280,56 @@ async function getSession() {
   return {};
 }
 
+// ---------------------------------------------------------------- hands-free turn ending
+// For little ones who can't work a button. The agent only answers once it hears the child stop,
+// and a TV, siblings or a long song never "stop", so the turn could stay open for minutes. The page
+// listens too: it learns how loud the room is, notices when the child's voice rises above it and
+// then drops back, and closes the mic for a moment (it sends silence) so Santa answers. A turn is
+// also never allowed to run past MAX_TURN. While Santa talks the mic is closed so the TV and echo
+// can't pile up into the next turn.
+const QUIET_END = 1200, MAX_TURN = 14000, CLOSE_FOR = 2200;
+let floor = .02, loudSince = 0, voiceOn = false, voiceStart = 0, quietAt = 0, hfClosedUntil = 0, hfMuted = false, hfOpenTimer = null;
+function hfMute(m) { hfMuted = m; try { conv?.setMicMuted(m); } catch {} }
+function handsFreeMode(m) {
+  clearTimeout(hfOpenTimer);
+  voiceOn = false; loudSince = 0;
+  if (m === 'speaking') { hfMute(true); setTalkLabel(); }
+  else hfOpenTimer = setTimeout(() => { if (mode !== 'speaking' && !userMuted()) hfMute(false); setTalkLabel(); }, 350);
+}
+const userMuted = () => $('btn-mute').classList.contains('muted');
+function endTurnNow() {
+  if (!conv || mode === 'speaking' || userMuted()) return;
+  voiceOn = false; loudSince = 0;
+  hfMute(true);
+  hfClosedUntil = performance.now() + CLOSE_FOR;
+  statusText.textContent = 'Santa is thinking…';
+  clearTimeout(hfOpenTimer);
+  hfOpenTimer = setTimeout(() => { if (mode !== 'speaking' && !userMuted()) { hfMute(false); statusText.textContent = `Santa is listening to ${settings?.name || 'you'}…`; } }, CLOSE_FOR);
+}
+function hfTick(inp, now) {
+  if (settings?.ptt || mode === 'speaking' || hfMuted || userMuted()) return;
+  // Room level: falls quickly to quiet moments, creeps up slowly so a steady TV becomes "the room".
+  floor = inp < floor ? floor * .9 + inp * .1 : floor + (inp - floor) * .0015;
+  floor = Math.min(Math.max(floor, .005), .25);
+  const thr = Math.max(floor * 2.2, floor + .025, .035);
+  if (inp > thr) {
+    quietAt = 0;
+    if (!loudSince) loudSince = now;
+    if (!voiceOn && now - loudSince > 180) { voiceOn = true; voiceStart = loudSince; }
+  } else {
+    loudSince = 0;
+    if (voiceOn && !quietAt) quietAt = now;
+  }
+  if (voiceOn && quietAt && now - quietAt > QUIET_END) endTurnNow();
+  else if (voiceOn && now - voiceStart > MAX_TURN) endTurnNow();
+}
+function setTalkLabel() {
+  if (settings?.ptt) return;
+  talkBtn.classList.toggle('wait', mode === 'speaking');
+  talkBtn.classList.remove('on');
+  talkLabel.textContent = mode === 'speaking' ? 'Santa is talking…' : "Santa's turn ✨";
+}
+
 // Volume-driven lip activity: show the talking clip only while Santa's voice is actually sounding.
 let smooth = 0, peak = .08, quietSince = 0;
 function loop() {
@@ -292,6 +343,7 @@ function loop() {
   if (mode === 'speaking' && loud) { quietSince = 0; setFace('talk'); }
   else if (!quietSince) quietSince = now;
   else if (now - quietSince > (mode === 'speaking' ? 420 : 120)) setFace('idle');
+  hfTick(inp, now);
   const level = mode === 'speaking' ? smooth / peak : Math.min(1, inp * 3.2);
   bars.forEach((b, i) => {
     const k = [.55, .85, 1, .8, .5][i];
@@ -354,6 +406,7 @@ function pttMode(m, was) {
 talkBtn.addEventListener('pointerdown', (e) => {
   e.preventDefault();
   if (!conv || mode === 'speaking') return;
+  if (!settings?.ptt) { endTurnNow(); return; } // hands-free: a grown-up can nudge Santa to answer
   try { talkBtn.setPointerCapture(e.pointerId); } catch {}
   if (latched) { closeMic(); pressAt = 0; return; } // second tap finishes
   pressAt = performance.now();
@@ -441,8 +494,10 @@ async function startCall(s) {
       onError: (msg) => { console.warn('Santa error', msg); },
       onDisconnect: () => finishCall(),
     });
-    talkBtn.classList.toggle('hidden', !s.ptt);
+    talkBtn.classList.remove('hidden');
+    talkBtn.classList.toggle('small', !s.ptt);
     $('btn-mute').classList.toggle('hidden', !!s.ptt);
+    floor = .02; voiceOn = false; loudSince = 0; hfMuted = false;
     latched = false; pressAt = 0; micOpen = false;
     if (s.ptt) { setMic(false); talkBtn.classList.add('wait'); talkLabel.textContent = 'Santa is talking…'; }
     setMode(mode === 'speaking' ? 'speaking' : 'listening');
@@ -464,7 +519,7 @@ function finishCall() {
   wakeLock?.release?.().catch(() => {}); wakeLock = null;
   selfStream?.getTracks().forEach((t) => t.stop()); selfStream = null;
   laughing = false; clearTimeout(laugh.t); setFace('idle');
-  clearTimeout(micTimer); clearTimeout(thinkTimer); micOpen = false; latched = false;
+  clearTimeout(micTimer); clearTimeout(thinkTimer); clearTimeout(hfOpenTimer); micOpen = false; latched = false;
   caption.classList.add('hidden');
   snow.density = 1;
   $('cert-name').textContent = settings?.name || 'A Very Good Child';
@@ -487,7 +542,8 @@ $('btn-mute').addEventListener('click', () => {
   const b = $('btn-mute');
   const muted = !b.classList.contains('muted');
   b.classList.toggle('muted', muted);
-  try { conv?.setMicMuted(muted); } catch {}
+  hfMuted = false;
+  try { conv?.setMicMuted(muted || (!settings?.ptt && mode === 'speaking')); } catch {}
   statusText.textContent = muted ? 'Microphone is off' : (mode === 'speaking' ? 'Santa is talking…' : `Santa is listening to ${settings?.name || 'you'}…`);
 });
 $('btn-again').addEventListener('click', () => startCall(readSettings()));

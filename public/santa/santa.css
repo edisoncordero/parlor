@@ -175,6 +175,9 @@ h1 span { color: var(--gold); font-style: italic; font-weight: 700; }
 .talk.on { background: linear-gradient(180deg, #8ff0ac, #3fbf6a); color: #062b12; transform: scale(1.08); animation: talkOn .9s ease-in-out infinite; }
 .talk.wait { background: rgba(255, 246, 230, .25); color: #fff; animation: none; border-color: rgba(255, 246, 230, .35); }
 .talk.hidden { display: none; }
+.talk.small { min-width: 0; height: 60px; padding: 0 22px; font-size: 17px; animation: none; background: rgba(255, 246, 230, .9); }
+.talk.small .talk-icon { display: none; }
+.talk.small.wait { background: rgba(255, 246, 230, .2); }
 @keyframes talkGlow { 50% { box-shadow: 0 0 0 14px rgba(242, 199, 107, 0), 0 14px 36px rgba(0, 0, 0, .45); } }
 @keyframes talkOn { 0%, 100% { box-shadow: 0 0 0 0 rgba(120, 230, 150, .7), 0 14px 36px rgba(0, 0, 0, .45); } 50% { box-shadow: 0 0 0 18px rgba(120, 230, 150, 0), 0 14px 36px rgba(0, 0, 0, .45); } }
 @media (max-width: 520px) { .talk { min-width: 170px; height: 84px; font-size: 19px; } .controls { gap: 14px; } }
