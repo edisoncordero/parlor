@@ -1,0 +1,23 @@
+/* Kia Quiz Race — shared neon street-racing look (phone, TV, admin) */
+:root{
+  --bg:#05060a; --panel:rgba(10,12,20,.78); --line:rgba(255,255,255,.14);
+  --pink:#ff2bd6; --cyan:#19e6ff; --lime:#b6ff2e; --amber:#ffb03a; --red:#ff3b4e; --chalk:#eef2ff; --dim:#8a93ad;
+  --f-disp:'Orbitron','Russo One',system-ui,sans-serif; --f-body:'Rajdhani','Segoe UI',system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--chalk);font-family:var(--f-body);font-size:17px}
+button,input,select,textarea{font:inherit;color:inherit}
+.disp{font-family:var(--f-disp);text-transform:uppercase;letter-spacing:.08em}
+.neon{color:#fff;text-shadow:0 0 6px var(--pink),0 0 18px var(--pink),0 0 34px rgba(255,43,214,.6)}
+.neon-c{color:#fff;text-shadow:0 0 6px var(--cyan),0 0 18px var(--cyan),0 0 34px rgba(25,230,255,.6)}
+.slant{transform:skewX(-10deg)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:.5em;padding:.8em 1.4em;border:0;border-radius:4px;cursor:pointer;font-family:var(--f-disp);font-weight:700;text-transform:uppercase;letter-spacing:.1em;
+  background:linear-gradient(90deg,var(--pink),#ff6a3d);color:#fff;clip-path:polygon(10px 0,100% 0,calc(100% - 10px) 100%,0 100%);box-shadow:0 0 24px rgba(255,43,214,.45)}
+.btn.alt{background:linear-gradient(90deg,#1b8cff,var(--cyan));box-shadow:0 0 24px rgba(25,230,255,.4)}
+.btn.ghost{background:rgba(255,255,255,.08);box-shadow:none;border:1px solid var(--line)}
+.btn:disabled{opacity:.45;cursor:default}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.bgcity{background:radial-gradient(ellipse at 50% 120%,rgba(255,43,214,.35),transparent 60%),radial-gradient(ellipse at 10% -10%,rgba(25,230,255,.25),transparent 55%),repeating-linear-gradient(90deg,rgba(255,255,255,.025) 0 1px,transparent 1px 60px),var(--bg)}
+input,select,textarea{background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:6px;padding:.6em .8em;outline:none}
+input:focus,select:focus,textarea:focus{border-color:var(--cyan);box-shadow:0 0 0 2px rgba(25,230,255,.25)}
+[hidden]{display:none!important}
