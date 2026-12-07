@@ -28,6 +28,10 @@
       <p class="lede">Santa will see this in his big book before he picks up. Fill it in, then hand over the magic.</p>
 
       <form id="setup-form" autocomplete="off">
+        <div class="modes" role="radiogroup" aria-label="Type of call">
+          <label class="mode"><input type="radio" name="mode" value="nice" checked><span><b>🎄 Magical visit</b><small>Santa says hello, asks about her wishes</small></span></label>
+          <label class="mode"><input type="radio" name="mode" value="behavior"><span><b>📜 A serious talk</b><small>Santa has a firm word about behavior</small></span></label>
+        </div>
         <label class="field">
           <span>Child's name <em>(what Santa will call them)</em></span>
           <input id="f-name" maxlength="40" placeholder="e.g. Lily" required>
@@ -36,6 +40,18 @@
           <span>Age <em>(optional)</em></span>
           <input id="f-age" inputmode="numeric" maxlength="3" placeholder="6">
         </label>
+        <div id="behavior-fields" class="behavior hidden">
+          <label class="field">
+            <span>What should Santa talk to them about? <em>(secret from the child)</em></span>
+            <textarea id="f-behavior" rows="3" maxlength="800" placeholder="Hitting her little brother. Not listening at bedtime. Throwing toys when she's upset. She knows better and can be very kind."></textarea>
+            <small>Be specific. Santa stays firm but loving: no threats about presents, nothing scary. He ends by asking for a promise to do better.</small>
+          </label>
+          <div class="field">
+            <span>Who should Santa talk to first?</span>
+            <label class="check"><input type="radio" name="talkto" value="child" checked><span>The child, straight away</span></label>
+            <label class="check"><input type="radio" name="talkto" value="parent"><span>Me (the grown-up) first. Santa asks me what's been happening, then asks me to bring the child to the screen</span></label>
+          </div>
+        </div>
         <label class="field">
           <span>Things Santa “just knows” <em>(optional, secret from the child)</em></span>
           <textarea id="f-knows" rows="4" maxlength="1200" placeholder="Has a puppy named Biscuit. Just learned to ride a bike without training wheels. Has been helping baby brother Max. Loves dinosaurs and the color purple. Wants a telescope."></textarea>
@@ -105,10 +121,10 @@
     <div class="certificate" id="certificate">
       <div class="cert-inner">
         <div class="cert-top">Official Document of the North Pole</div>
-        <h2>Nice List</h2>
+        <h2 id="cert-title">Nice List</h2>
         <p class="cert-line">This certifies that</p>
         <div class="cert-name" id="cert-name">—</div>
-        <p class="cert-line">talked with Santa Claus himself on <b id="cert-date"></b><br>and is officially on Santa's <b>Nice List</b> this Christmas.</p>
+        <p class="cert-line" id="cert-body">talked with Santa Claus himself on <b id="cert-date"></b><br>and is officially on Santa's <b>Nice List</b> this Christmas.</p>
         <div class="cert-sign">
           <div><span class="sig">Santa Claus</span><small>Santa Claus</small></div>
           <div class="wax">N·P</div>

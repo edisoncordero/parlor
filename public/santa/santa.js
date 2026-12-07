@@ -17,6 +17,14 @@ const saved = loadSettings();
 $('f-name').value = saved.name || '';
 $('f-age').value = saved.age || '';
 $('f-knows').value = saved.knows || '';
+$('f-behavior').value = saved.behavior || '';
+const radio = (name, v) => { const el = document.querySelector(`input[name=${name}][value=${v}]`); if (el) el.checked = true; };
+const radioVal = (name) => document.querySelector(`input[name=${name}]:checked`)?.value;
+radio('mode', saved.mode === 'behavior' ? 'behavior' : 'nice');
+radio('talkto', saved.talkTo === 'parent' ? 'parent' : 'child');
+function syncMode() { $('behavior-fields').classList.toggle('hidden', radioVal('mode') !== 'behavior'); }
+document.querySelectorAll('input[name=mode]').forEach((r) => r.addEventListener('change', syncMode));
+syncMode();
 $('f-cam').checked = !!saved.cam;
 $('f-captions').checked = !!saved.captions;
 $('f-ptt').checked = saved.hold === true;
@@ -28,6 +36,9 @@ function readSettings() {
     name: clean($('f-name').value, 40),
     age: clean($('f-age').value, 3),
     knows: String($('f-knows').value || '').replace(/[{}<>]/g, '').trim().slice(0, 1200),
+    mode: radioVal('mode') === 'behavior' ? 'behavior' : 'nice',
+    behavior: String($('f-behavior').value || '').replace(/[{}<>]/g, '').trim().slice(0, 800),
+    talkTo: radioVal('talkto') === 'parent' ? 'parent' : 'child',
     cam: $('f-cam').checked,
     captions: $('f-captions').checked,
     ptt: $('f-ptt').checked,
@@ -269,7 +280,24 @@ function dynamicVars(s) {
     santa_knows: s.knows || 'nothing extra',
     today: today.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }),
     days_until_christmas: daysText,
+    call_mode: s.mode === 'behavior' ? 'SERIOUS BEHAVIOR TALK' : 'MAGICAL VISIT',
+    behavior_notes: s.mode === 'behavior' ? (s.behavior || 'not specified: ask the grown-up or the child what has been happening') : 'none',
+    talk_to: s.mode === 'behavior' && s.talkTo === 'parent' ? 'THE GROWN-UP FIRST' : 'THE CHILD',
+    opening: opening(s),
   };
+}
+
+// Santa's first words, spoken the instant he picks up.
+function opening(s) {
+  // "Avarie (Avery) Rose": the bracketed part is how the name is said out loud.
+  const first = (s.name.match(/\(([^)]+)\)/)?.[1] || s.name.split(/[\s(]/)[0] || s.name).trim();
+  if (s.mode !== 'behavior') {
+    return `Ho ho ho! Well, hello there, ${s.name}! Merry Christmas! Come in, come in, it's Santa, right here in my workshop at the North Pole. Can you hear the elves hammering away behind me? Tell me, ${first}, how are you doing today?`;
+  }
+  if (s.talkTo === 'parent') {
+    return `Hello there. This is Santa Claus, calling from the North Pole. I understand you wanted to speak with me about ${first}. Before I talk with ${first}, tell me, what has been going on?`;
+  }
+  return `${first}. This is Santa Claus, calling from the North Pole. I need you to come close to the screen and listen carefully, because Santa has something very important to talk to you about.`;
 }
 
 async function getSession() {
@@ -483,7 +511,7 @@ async function startCall(s) {
       onMessage: ({ message, source, role }) => {
         const who = source || role;
         if (who === 'ai' || who === 'agent') {
-          if (/\bho[\s,.!-]*ho[\s,.!-]*ho\b/i.test(message)) laugh();
+          if (settings.mode !== 'behavior' && /\bho[\s,.!-]*ho[\s,.!-]*ho\b/i.test(message)) laugh();
           if (settings.captions) {
             clearTimeout(captionTimer);
             caption.textContent = message;
@@ -523,6 +551,11 @@ function finishCall() {
   caption.classList.add('hidden');
   snow.density = 1;
   $('cert-name').textContent = settings?.name || 'A Very Good Child';
+  const serious = settings?.mode === 'behavior';
+  $('cert-title').textContent = serious ? "Santa's Promise" : 'Nice List';
+  $('cert-body').innerHTML = serious
+    ? 'had a talk with Santa Claus on <b id="cert-date"></b><br>and promised to make good choices, so Santa and the elves will be <b>watching for kindness</b> every day until Christmas.'
+    : 'talked with Santa Claus himself on <b id="cert-date"></b><br>and is officially on Santa\'s <b>Nice List</b> this Christmas.';
   $('cert-date').textContent = new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
   // Only show the certificate if they actually talked a little.
   show(Date.now() - callStart > 15000 ? 'bye' : 'setup');
