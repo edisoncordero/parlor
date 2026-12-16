@@ -2,7 +2,6 @@
 // The body is the car's silhouettes carved into a mesh; the studio photos are
 // projected back onto it, so every light, badge and line is the real car.
 import * as THREE from 'three';
-import { GLTFLoader } from './../vendor/jsm/loaders/GLTFLoader.js';
 import { OrbitControls } from './../vendor/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from './../vendor/jsm/environments/RoomEnvironment.js';
 
@@ -71,7 +70,16 @@ export async function mountTelluride(host, { onStop, onState, onProgress } = {})
   const tl = new THREE.TextureLoader(manager);
   const tex = (f, srgb = true) => { const t = tl.load(BASE + f); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
   const T = { side_r: tex('side_r.jpg'), side_l: tex('side_l.jpg'), front: tex('front.jpg'), rear: tex('rear.jpg') };
-  const gltf = await new Promise((res, rej) => new GLTFLoader(manager).load(BASE + 'telluride.glb', res, undefined, rej));
+  // compact mesh: base64 int16 millimetre positions + uint16 indices
+  manager.itemStart('mesh');
+  const md = await (await fetch(BASE + 'telluride-mesh.json')).json();
+  manager.itemEnd('mesh');
+  const b64 = (str) => { const bin = atob(str), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u.buffer; };
+  const q = new Int16Array(b64(md.pos)), pos = new Float32Array(q.length); for (let i = 0; i < q.length; i++) pos[i] = q[i] * md.unit;
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setIndex(new THREE.BufferAttribute(new Uint16Array(b64(md.idx)), 1));
+  geo.computeVertexNormals();
 
   // ---------------------------------------------------------- the projection material
   const V = rig.views, m4 = (k) => new THREE.Vector4(V[k].u[0], V[k].u[1], V[k].v[0], V[k].v[1]);
@@ -128,8 +136,6 @@ export async function mountTelluride(host, { onStop, onState, onProgress } = {})
   });
 
   const car = new THREE.Group(); scene.add(car);
-  let geo = null;
-  gltf.scene.traverse((o) => { if (o.isMesh && !geo) { geo = o.geometry; geo.computeVertexNormals(); } });
   // three views of one mesh: body, hood, liftgate (textures and uniforms shared, only uMode differs)
   const mk = (mode) => new THREE.Mesh(geo, new THREE.ShaderMaterial({ side: paint.side, toneMapped: false, vertexShader: paint.vertexShader, fragmentShader: paint.fragmentShader, uniforms: { ...paint.uniforms, uMode: { value: mode } } }));
   const body = mk(0); car.add(body);

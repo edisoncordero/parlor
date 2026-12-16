@@ -142,9 +142,13 @@ def main():
         'gateHinge': [float(top_gate[0]) + 0.10, float(top_gate[1]) + 0.04, 0],
         'hoodBounds': hb.tolist(), 'gateBounds': gb.tolist(),
     }
-    out = trimesh.Trimesh(mesh.vertices.astype(np.float32), mesh.faces, process=False)
-    scene = trimesh.Scene(); scene.add_geometry(out, node_name='body', geom_name='body')
-    scene.export(f'{OUT}/telluride.glb', include_normals=False)
+    # compact mesh: positions in millimetres (int16), indices (uint16 when they fit)
+    import base64
+    assert len(v) < 65536, len(v)
+    pos = np.round(v * 1000).astype('<i2'); idx = mesh.faces.astype('<u2')
+    json.dump({'unit': 0.001, 'count': int(len(v)), 'pos': base64.b64encode(pos.tobytes()).decode(), 'idx': base64.b64encode(idx.tobytes()).decode()},
+              open(f'{OUT}/telluride-mesh.json', 'w'), separators=(',', ':'))
+    if os.path.exists(f'{OUT}/telluride.glb'): os.remove(f'{OUT}/telluride.glb')
     return rig
 
 # ---------------------------------------------------------------- textures

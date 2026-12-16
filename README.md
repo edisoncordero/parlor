@@ -103,7 +103,7 @@ A standalone rebuild of the National Level sales-training site. It is fully stat
 
 ```bash
 python3 scripts/telluride/masks.py <photos> <work>   # silhouettes
-python3 scripts/telluride/build.py <photos> public/national/media/telluride <work>
+python3 scripts/telluride/build.py <photos> public/national/media/telluride <work>   # writes telluride-mesh.json + textures
 ```
 
 Re-render the highlight reels (needs Playwright and ffmpeg):
