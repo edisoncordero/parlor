@@ -310,4 +310,70 @@ function compare(main) {
   </div></section>`;
 }
 
-export const PAGES = { coach, 'deal-match': dealMatch, 'drive-wise': driveWise, product, deals, games, 'word-tracks': wordTracks, documents, calendar, team, compare };
+// ---------------------------------------------------------------- 3D WALKAROUND (2027 Telluride)
+function telluride(main, ctx) {
+  main.innerHTML = `
+  <section class="tstudio">
+    <div class="tstage" id="tstage" aria-label="Interactive 3D 2027 Kia Telluride. Drag to walk around it.">
+      <div class="tload" id="tload"><div><p class="kick">Building the Telluride</p><div class="meter"><i id="tbar" style="--w:4%"></i></div><p class="note" id="tpct">Loading the model and photos…</p></div></div>
+      <div class="thead"><p class="kick">Walkarounds · 3D studio</p><h1 class="d chrome">2027 Telluride</h1><p class="note">Built from this unit's own photos. Drag to walk around, scroll or pinch to step closer.</p></div>
+      <div class="tctl" role="toolbar" aria-label="Vehicle controls">
+        <button class="btn sm" id="thood" aria-pressed="false">${icon('unlock')} <span>Open hood</span></button>
+        <button class="btn sm" id="tgate" aria-pressed="false">${icon('unlock')} <span>Open liftgate</span></button>
+        <button class="btn sm gold" id="tauto" aria-pressed="false">${icon('play')} <span>Auto walk</span></button>
+      </div>
+      <div class="trail" id="trail" role="tablist" aria-label="Walkaround stops"></div>
+    </div>
+    <aside class="tcard" id="tcard" aria-live="polite"></aside>
+  </section>`;
+  const stage = $('#tstage');
+  let api = null, STOPS = [], disposed = false;
+  ctx.cleanup.push(() => { disposed = true; api?.dispose(); });
+  const card = (s, i) => {
+    $('#tcard').innerHTML = `
+      <div class="row between"><span class="pill gold">Stop ${s.n} of ${STOPS.length}</span><span class="row" style="gap:6px"><button class="btn ghost sm" data-t="prev" aria-label="Previous stop">${icon('back')}</button><button class="btn ghost sm" data-t="next" aria-label="Next stop">${icon('arrow')}</button></span></div>
+      <p class="kick" style="margin-top:14px">${esc(s.kicker)}</p><h2 class="d goldt" style="font-size:clamp(26px,3vw,38px)">${esc(s.title)}</h2>
+      <blockquote class="tsay">“${esc(s.say)}”</blockquote>
+      <ul class="tpts">${s.points.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>
+      <div class="tphotos">${s.photos.map(([f, c]) => `<figure><img src="media/telluride/${f}" alt="${esc(c)}" loading="lazy"><figcaption>${esc(c)}</figcaption></figure>`).join('')}</div>
+      ${s.id === 'seat' ? `<a class="btn sm" href="#drive-wise" style="margin-top:12px">${icon('radar')} Drive Wise on the demo drive</a>` : ''}`;
+    $$('#trail button').forEach((b, k) => b.setAttribute('aria-selected', k === i));
+  };
+  const paintState = (st) => {
+    const set = (id, on, a, b) => { const el = $(id); if (!el) return; el.setAttribute('aria-pressed', on); $('span', el).textContent = on ? a : b; };
+    set('#thood', st.hood, 'Close hood', 'Open hood'); set('#tgate', st.gate, 'Close liftgate', 'Open liftgate'); set('#tauto', st.auto, 'Stop auto walk', 'Auto walk');
+  };
+  import('./telluride.js').then(async (m) => {
+    STOPS = m.STOPS;
+    $('#trail').innerHTML = STOPS.map((s, i) => `<button role="tab" data-i="${i}" aria-selected="${i === 0}"><b>${s.n}</b><span>${esc(s.title)}</span></button>`).join('');
+    try {
+      api = await m.mountTelluride(stage, {
+        onStop: (s, i) => { card(s, i); FX.sound.tick(); },
+        onState: paintState,
+        onProgress: (p) => { const b = $('#tbar'); if (b) { b.style.setProperty('--w', Math.round(p * 100) + '%'); $('#tpct').textContent = Math.round(p * 100) + '%'; } },
+      });
+      if (disposed) { api.dispose(); return; }
+      $('#tload')?.classList.add('done');
+    } catch (err) {
+      console.error(err);
+      $('#tload').innerHTML = '<div><p class="kick">3D needs WebGL</p><p class="note">This browser could not start the 3D studio. The stops and photos still work.</p></div>';
+      card(STOPS[0], 0);
+    }
+  });
+  main.addEventListener('click', (e) => {
+    const b = e.target.closest('#trail button'); if (b && api) { api.goTo(+b.dataset.i); return; }
+    const t = e.target.closest('[data-t]')?.dataset.t; if (t && api) { api[t](); return; }
+    if (!api) return;
+    if (e.target.closest('#thood')) { api.toggleHood(); FX.sound.pop(); }
+    else if (e.target.closest('#tgate')) { api.toggleGate(); FX.sound.pop(); }
+    else if (e.target.closest('#tauto')) api.auto();
+  });
+  const onKey = (e) => {
+    if (!api || e.target.closest?.('input,textarea')) return;
+    if (e.key === 'ArrowRight') api.next(); else if (e.key === 'ArrowLeft') api.prev();
+    else if (e.key.toLowerCase() === 'h') api.toggleHood(); else if (e.key.toLowerCase() === 'l') api.toggleGate();
+  };
+  addEventListener('keydown', onKey); ctx.cleanup.push(() => removeEventListener('keydown', onKey));
+}
+
+export const PAGES = { telluride, coach, 'deal-match': dealMatch, 'drive-wise': driveWise, product, deals, games, 'word-tracks': wordTracks, documents, calendar, team, compare };

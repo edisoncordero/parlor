@@ -99,6 +99,13 @@ A standalone rebuild of the National Level sales-training site. It is fully stat
 - **Amenities**: Library (3D course orbit, filters, ⌘K search), lessons, AI Coach (demo), Deal Match, Drive Wise certification, Product, pencil scorecards, Lightning Round, Word Tracks, Documents, Calendar, Team pulse, and the "Why us" comparison.
 - Progress is stored in `localStorage` (`nl2.state`). The coach is scripted, and lesson streaming, logins and team data need a backend.
 
+**3D walkaround (`#telluride`)**: a 2027 Telluride built from one unit's own photos. The body is carved from the car's front, side and rear silhouettes. The studio photos are projected back onto it, so badges, lights and trim are the real car. The hood and liftgate open (cut out in the shader, with real engine-bay and cargo photos behind them). Six walkaround stops fly the camera around the car, each with talking points and photos of that unit. Rebuild the model from the source photos (JPEG versions of the AVIF/HEIC originals) with:
+
+```bash
+python3 scripts/telluride/masks.py <photos> <work>   # silhouettes
+python3 scripts/telluride/build.py <photos> public/national/media/telluride <work>
+```
+
 Re-render the highlight reels (needs Playwright and ffmpeg):
 
 ```bash

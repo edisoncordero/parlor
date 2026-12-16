@@ -517,3 +517,40 @@ i.mk.n{width:14px;height:2px;border-radius:2px;background:var(--dim);vertical-al
   .hdr .streak{display:none}
 }
 @media(max-width:380px){.brand b span{display:none}}
+
+/* ---------- 3D walkaround studio ---------- */
+.tstudio{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:18px;padding:18px clamp(12px,2vw,24px) 28px;max-width:1600px;margin:0 auto}
+.tstage{position:relative;height:calc(100svh - 120px);min-height:520px;border-radius:28px;overflow:hidden;border:1px solid var(--line2);background:radial-gradient(120% 90% at 50% 20%,#241a5c 0%,#110b33 45%,#07061a 100%);isolation:isolate}
+.tstage::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(60% 40% at 50% 0%,rgba(243,196,107,.16),transparent 70%);z-index:1}
+.tstage canvas{z-index:0;cursor:grab}.tstage canvas:active{cursor:grabbing}
+.thead{position:absolute;left:24px;top:20px;z-index:3;pointer-events:none;max-width:420px}
+.thead h1.d{font-size:clamp(30px,4vw,54px);line-height:1}
+.thead .note{margin:8px 0 0}
+.tctl{position:absolute;right:18px;top:18px;z-index:3;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.tctl .btn{backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);background:rgba(14,11,40,.6)}
+.tctl .btn.gold{background:var(--goldtext);color:#1a1030}
+.tctl .btn[aria-pressed=true]:not(.gold){border-color:var(--gold);color:var(--gold2);box-shadow:0 0 24px -6px var(--gold)}
+.trail{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);z-index:3;display:flex;gap:6px;padding:6px;border-radius:18px;background:rgba(10,8,30,.66);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--line2);max-width:calc(100% - 24px);overflow-x:auto;scrollbar-width:none}
+.trail button{all:unset;cursor:pointer;flex:none;display:flex;align-items:center;gap:8px;padding:8px 12px 8px 8px;border-radius:13px;font-size:13px;font-weight:700;color:var(--mute);transition:all .25s var(--ease)}
+.trail button b{width:26px;height:26px;border-radius:9px;display:grid;place-items:center;background:var(--panel2);font-stretch:125%;color:var(--ink)}
+.trail button[aria-selected=true]{background:rgba(243,196,107,.14);color:var(--ink)}
+.trail button[aria-selected=true] b{background:var(--gold);color:#1a1030;box-shadow:0 0 18px var(--gold)}
+.trail button:focus-visible{outline:2px solid var(--gold)}
+.tpin{all:unset;position:absolute;left:0;top:0;z-index:2;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;cursor:pointer;font:900 14px var(--display);font-stretch:125%;color:#1a1030;background:var(--gold);box-shadow:0 0 0 6px rgba(243,196,107,.22),0 0 30px rgba(243,196,107,.7);transition:opacity .3s,background .3s,box-shadow .3s}
+.tpin::after{content:"";position:absolute;inset:-6px;border-radius:50%;border:2px solid rgba(243,196,107,.6);animation:tping 2.2s infinite}
+.tpin.on{background:#fff;box-shadow:0 0 0 8px rgba(255,255,255,.25),0 0 40px rgba(243,196,107,.9)}
+.tpin.off{opacity:0;pointer-events:none}
+@keyframes tping{from{transform:scale(1);opacity:.9}to{transform:scale(1.9);opacity:0}}
+.tload{position:absolute;inset:0;z-index:4;display:grid;place-items:center;background:rgba(7,6,26,.82);transition:opacity .6s,visibility .6s}
+.tload>div{width:min(320px,80%);text-align:center}
+.tload.done{opacity:0;visibility:hidden}
+.tcard{align-self:start;position:sticky;top:90px;padding:22px;border-radius:24px;background:var(--panel);border:1px solid var(--line2);animation:pop .5s var(--spring)}
+.tsay{margin:14px 0;padding:14px 16px;border-left:3px solid var(--gold);border-radius:4px 14px 14px 4px;background:rgba(243,196,107,.08);font-size:17px;font-weight:700;line-height:1.4}
+.tpts{margin:0;padding-left:20px;color:var(--mute);display:grid;gap:6px;font-size:15px}
+.tphotos{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;margin-top:16px}
+.tphotos figure{margin:0}
+.tphotos img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:14px;border:1px solid var(--line);display:block}
+.tphotos figcaption{font-size:12px;color:var(--dim);margin-top:4px}
+@media(max-width:1100px){.tstudio{grid-template-columns:1fr}.tcard{position:static}.tstage{height:72svh}}
+@media(max-width:640px){.tstudio{padding:10px 10px 24px}.tstage{height:68svh;min-height:440px;border-radius:20px}.thead{left:16px;top:14px}.thead .note{display:none}.tctl{top:auto;bottom:74px;right:10px;left:10px;justify-content:center}.tctl .btn span{font-size:13px}.trail button span{display:none}.trail button{padding:6px}}
+@media(prefers-reduced-motion:reduce){.tpin::after{animation:none}}

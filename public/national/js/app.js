@@ -12,7 +12,7 @@ const REELS = [
   { id: 'ffb', label: 'Feature. Function. Benefit.', kicker: 'Make it land', to: '#course-ffb' },
   { id: 'walkaround', label: 'The tailored walkaround', kicker: 'Walkarounds', to: '#course-walkarounds' },
 ];
-const NAV = [['library', 'Library'], ['coach', 'AI Coach'], ['deal-match', 'Deal Match'], ['drive-wise', 'Drive Wise'], ['product', 'Product'], ['deals', 'Deals'], ['games', 'Games'], ['word-tracks', 'Word Tracks'], ['documents', 'Documents'], ['calendar', 'Calendar'], ['team', 'Team'], ['compare', 'Why us']];
+const NAV = [['library', 'Library'], ['coach', 'AI Coach'], ['deal-match', 'Deal Match'], ['drive-wise', 'Drive Wise'], ['product', 'Product'], ['deals', 'Deals'], ['games', 'Games'], ['word-tracks', 'Word Tracks'], ['telluride', '3D Walkaround'], ['documents', 'Documents'], ['calendar', 'Calendar'], ['team', 'Team'], ['compare', 'Why us']];
 const TABS = [['library', 'Learn', 'grid'], ['coach', 'Coach', 'chat'], ['find', 'Find', 'search'], ['games', 'Games', 'game'], ['more', 'More', 'more']];
 const totalLessons = COURSES.reduce((n, c) => n + c.lessons.length, 0);
 const totalQs = COURSES.reduce((n, c) => n + c.lessons.reduce((m, l) => m + l.qz.length, 0), 0);
@@ -371,7 +371,7 @@ function course(slug) {
           <div class="ring" style="width:84px;height:84px">${ring(p.pct / 100, 84, 8)}<div class="v"><b style="font-size:20px">${p.pct}%</b></div></div>
           <div class="stats" style="margin:0">${[[c.lessons.length, 'lessons'], [mins(run), 'minutes'], [c.lessons.reduce((n, l) => n + l.qz.length, 0), 'questions']].map(([n, l]) => `<div><b>${n}</b><span>${l}</span></div>`).join('')}</div>
         </div>
-        <div class="row" style="margin-top:22px"><a class="btn gold" href="#lesson-${c.slug}-${nx + 1}">${icon('play')} ${p.done ? (p.done === p.n ? 'Review' : 'Resume') : 'Start'} lesson ${nx + 1}</a>${c.slug === 'drive-wise' ? `<a class="btn" href="#drive-wise">${icon('radar')} Certification</a>` : ''}</div>
+        <div class="row" style="margin-top:22px"><a class="btn gold" href="#lesson-${c.slug}-${nx + 1}">${icon('play')} ${p.done ? (p.done === p.n ? 'Review' : 'Resume') : 'Start'} lesson ${nx + 1}</a>${c.slug === 'walkarounds' ? `<a class="btn" href="#telluride">${icon('radar')} 3D walkaround: 2027 Telluride</a>` : ''}${c.slug === 'drive-wise' ? `<a class="btn" href="#drive-wise">${icon('radar')} Certification</a>` : ''}</div>
       </div>
     </div>
   </div></section>
