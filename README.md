@@ -89,3 +89,19 @@ A multiplayer street race for sales training, built on the Redline Heat driving 
   - `public/kiarace/`: the phone, TV and admin pages.
   - `public/kiarace/js/route.js`: route maths shared by the server and the browser.
   - The engine files (`world`, `cars`, `fx`, `audio`, `assets`) are copied from Redline Heat. Phones download only the city and their own car.
+
+## National Level 2.0 (`/national`)
+
+A standalone rebuild of the National Level sales-training site. It is fully static: vanilla ES modules, no build step, served from `public/national/`. It does not touch the Lovable app.
+
+- **Homepage**: video highlight reels with story bars, a WebGL particle field and light ribbons that follow the mouse, a course matchmaker, and a steerable 3D Drive Wise car with five sensor visualizations (Three.js r160, vendored).
+- **Knowledge checks**: lock-in answers. A right answer triggers a shockwave, confetti scaled to the combo, an XP chip that flies to the header, synthesized sound and haptics. A wrong answer triggers shake, glitch, a reveal of the right move, combo shatter and Edison's reaction.
+- **Amenities**: Library (3D course orbit, filters, ⌘K search), lessons, AI Coach (demo), Deal Match, Drive Wise certification, Product, pencil scorecards, Lightning Round, Word Tracks, Documents, Calendar, Team pulse, and the "Why us" comparison.
+- Progress is stored in `localStorage` (`nl2.state`). The coach is scripted, and lesson streaming, logins and team data need a backend.
+
+Re-render the highlight reels (needs Playwright and ffmpeg):
+
+```bash
+node scripts/national-reels/render.mjs            # all reels
+node scripts/national-reels/render.mjs champion   # one reel
+```
